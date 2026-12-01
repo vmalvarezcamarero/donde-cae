@@ -9,7 +9,9 @@
     "dev": "wrangler dev",
     "db:local": "wrangler d1 execute physle --local --file migrations/0001_init.sql",
     "deploy": "wrangler deploy",
-    "studio:test": "node scripts/studio-sim.mjs"
+    "studio:test": "node scripts/studio-sim.mjs",
+    "waitlist": "wrangler d1 execute physle --remote --command \"SELECT email, use_case, source, datetime(created_at/1000, 'unixepoch') AS joined FROM waitlist ORDER BY id\"",
+    "waitlist:count": "wrangler d1 execute physle --remote --command \"SELECT COUNT(*) AS people FROM waitlist\""
   },
   "dependencies": {
     "matter-js": "0.19.0"

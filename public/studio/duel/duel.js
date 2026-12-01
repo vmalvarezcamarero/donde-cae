@@ -138,6 +138,7 @@
   let sim, seed, intro, popups, flash, shownHp, evIndex, winnerAge;
   let parts, rings, conf, trails, tips, freeze, punch, shakeAmt, whiteFlash, combo, caption;
   let speed = 1, recording = null;
+  const EMBED = !!new URLSearchParams(location.search).get('embed');   // modo demo: sin botones, combates en bucle
 
   function randomSeed() { return (Math.random() * 1e9) >>> 0; }
   function seedFromUrl() { const v = new URLSearchParams(location.search).get('seed'); return v && /^\d+$/.test(v) ? Number(v) : null; }
@@ -424,7 +425,7 @@
       }
       if (freeze > 0) { freeze--; updateFx(0.15); continue; }       // congelado al golpear: da peso a cada impacto
       if (!sim.state.done) { for (let k = 0; k < per; k++) { sim.step(); if (sim.state.done) break; } consumeEvents(); updateFx(per); }
-      else { winnerAge++; onWinTick(); updateFx(winnerAge < 40 ? 0.35 : 1); if (recording && winnerAge >= WIN_END) stopRecording(); }
+      else { winnerAge++; onWinTick(); updateFx(winnerAge < 40 ? 0.35 : 1); if (recording && winnerAge >= WIN_END) stopRecording(); if (EMBED && winnerAge >= 170) start(randomSeed()); }
     }
     if (ticks === 0 && acc > 1000) acc = 0;
     render();

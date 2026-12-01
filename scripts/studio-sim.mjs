@@ -4,7 +4,7 @@
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 globalThis.Matter = require('matter-js');
-await import('../public/studio/sim.js');
+await import('../public/studio/duel/sim.js');
 const { runToEnd } = globalThis.DuelSim;
 
 const N = Number(process.argv[2] || 200);
