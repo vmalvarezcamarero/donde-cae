@@ -80,7 +80,7 @@
     },
   };
   function weapon(ctx, def, col, glow) {
-    (WEAPONS[def.id] || WEAPONS.sword)(ctx, R, R + def.bladeLen - 6, def.bladeW / 2, col, glow);
+    (WEAPONS[def.weaponId || def.id] || WEAPONS.sword)(ctx, R, R + def.bladeLen - 6, def.bladeW / 2, col, glow);
   }
 
   /* ---------- complementos de cada personaje ----------
@@ -193,22 +193,94 @@
     }
   }
 
+  /* ---------- caras predefinidas (luchadores creados en el editor) ---------- */
+  const lookId = (def) => def.look || def.id;                  // complemento: el suyo o el elegido en el editor ('none' = ninguno)
+  function pupils(ctx, eyes, a, r, hurt) {
+    for (const e of eyes) { ctx.beginPath(); ctx.arc(e.x + Math.cos(a) * 2.2, e.y + Math.sin(a) * 2.2, hurt ? r * 0.6 : r, 0, 6.283); ctx.fillStyle = hurt ? '#ef476f' : DARK; ctx.fill(); }
+  }
+  function whites(ctx, eyes, r) { for (const e of eyes) { ctx.beginPath(); ctx.arc(e.x, e.y, r, 0, 6.283); ctx.fillStyle = '#fff'; ctx.fill(); } }
+  const FACES = {
+    classic(ctx, o) { drawEyes(ctx, o.eyes, o.a, o.hurt); },
+    angry(ctx, o) {
+      drawEyes(ctx, o.eyes, o.a, o.hurt);
+      ctx.strokeStyle = DARK; ctx.lineWidth = 3; ctx.lineCap = 'round';
+      const [l, r] = o.eyes;
+      ctx.beginPath(); ctx.moveTo(l.x - 6, l.y - 11); ctx.lineTo(l.x + 5, l.y - 6.5); ctx.moveTo(r.x - 5, r.y - 6.5); ctx.lineTo(r.x + 6, r.y - 11); ctx.stroke();
+    },
+    happy(ctx, o) {
+      ctx.strokeStyle = DARK; ctx.lineWidth = 3; ctx.lineCap = 'round';
+      for (const e of o.eyes) { ctx.beginPath(); ctx.arc(e.x, e.y + 2, 5, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke(); }
+      const cx = (o.eyes[0].x + o.eyes[1].x) / 2, cy = o.eyes[0].y + 9;
+      ctx.beginPath(); ctx.arc(cx, cy, 6, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+    },
+    sleepy(ctx, o) {
+      whites(ctx, o.eyes, 6); pupils(ctx, o.eyes.map((e) => ({ x: e.x, y: e.y + 2 })), o.a * 0.3, 3, o.hurt);
+      for (const e of o.eyes) { ctx.beginPath(); ctx.arc(e.x, e.y, 6.6, Math.PI, 0); ctx.closePath(); ctx.fillStyle = o.lid; ctx.fill(); ctx.strokeStyle = DARK; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(e.x - 6.6, e.y); ctx.lineTo(e.x + 6.6, e.y); ctx.stroke(); }
+    },
+    cyclops(ctx, o) {
+      const e = { x: (o.eyes[0].x + o.eyes[1].x) / 2, y: o.eyes[0].y - 1 };
+      ctx.beginPath(); ctx.arc(e.x, e.y, 10.5, 0, 6.283); ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = 1.6; ctx.strokeStyle = DARK; ctx.stroke();
+      ctx.beginPath(); ctx.arc(e.x + Math.cos(o.a) * 4, e.y + Math.sin(o.a) * 4, o.hurt ? 3.5 : 5.2, 0, 6.283); ctx.fillStyle = o.hurt ? '#ef476f' : DARK; ctx.fill();
+      ctx.beginPath(); ctx.arc(e.x + Math.cos(o.a) * 4 + 1.8, e.y + Math.sin(o.a) * 4 - 1.8, 1.4, 0, 6.283); ctx.fillStyle = '#fff'; ctx.fill();
+    },
+    shades(ctx, o) {
+      const [l, r] = o.eyes;
+      ctx.fillStyle = DARK; ctx.strokeStyle = DARK; ctx.lineWidth = 2;
+      for (const e of o.eyes) { rrect(ctx, e.x - 7.5, e.y - 5, 15, 9.5, 3.5); ctx.fill(); }
+      ctx.beginPath(); ctx.moveTo(l.x + 7, l.y - 3); ctx.lineTo(r.x - 7, r.y - 3); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = 1.6;
+      for (const e of o.eyes) { ctx.beginPath(); ctx.moveTo(e.x - 4, e.y - 2.5); ctx.lineTo(e.x - 1, e.y - 2.5); ctx.stroke(); }
+    },
+    cute(ctx, o) {
+      whites(ctx, o.eyes, 7.2); pupils(ctx, o.eyes, o.a, 4.6, o.hurt);
+      ctx.fillStyle = '#fff'; for (const e of o.eyes) { ctx.beginPath(); ctx.arc(e.x + Math.cos(o.a) * 2.2 + 1.6, e.y + Math.sin(o.a) * 2.2 - 1.8, 1.6, 0, 6.283); ctx.fill(); }
+      ctx.fillStyle = 'rgba(255,107,140,.45)'; for (const e of o.eyes) { ctx.beginPath(); ctx.ellipse(e.x, e.y + 9, 4.2, 2.4, 0, 0, 6.283); ctx.fill(); }
+    },
+    robot(ctx, o) {
+      const [l, r] = o.eyes, x0 = l.x - 9, w = r.x - l.x + 18;
+      rrect(ctx, x0, l.y - 6, w, 12, 6); ctx.fillStyle = DARK; ctx.fill();
+      const sx = (l.x + r.x) / 2 + Math.cos(o.a) * (w / 2 - 6);
+      const g = ctx.createRadialGradient(sx, l.y, 0, sx, l.y, 9); g.addColorStop(0, o.hurt ? '#ff3b5c' : '#7ef9ff'); g.addColorStop(1, 'rgba(126,249,255,0)');
+      ctx.fillStyle = g; ctx.fillRect(x0, l.y - 6, w, 12);
+    },
+  };
+  const FACE_IDS = Object.keys(FACES);
+  // bola: color con brillo, o la foto de la cara recortada en círculo
+  function drawBall(ctx, def, col, white) {
+    ctx.beginPath(); ctx.arc(0, 0, R, 0, 6.283);
+    const ph = def.photoImg;
+    if (white) { ctx.fillStyle = '#ffffff'; ctx.fill(); }
+    else if (ph && ph.complete && ph.naturalWidth) { ctx.save(); ctx.clip(); ctx.drawImage(ph, -R, -R, 2 * R, 2 * R); ctx.restore(); }
+    else { const rg = ctx.createRadialGradient(-8, -9, 3, 0, 0, R); rg.addColorStop(0, '#ffffffcc'); rg.addColorStop(0.35, col); rg.addColorStop(1, col); ctx.fillStyle = rg; ctx.fill(); }
+    ctx.beginPath(); ctx.arc(0, 0, R, 0, 6.283); ctx.lineWidth = 3; ctx.strokeStyle = DARK; ctx.stroke();
+  }
+  function drawFace(ctx, def, eyes, a, hurt) {
+    if (def.faceMode === 'photo' && def.photoImg) return;           // la foto ya es la cara
+    if (def.faceMode === 'draw' && def.drawingImg) {
+      const im = def.drawingImg; if (im.complete && im.naturalWidth) { ctx.save(); ctx.beginPath(); ctx.arc(0, 0, R, 0, 6.283); ctx.clip(); ctx.drawImage(im, -R, -R, 2 * R, 2 * R); ctx.restore(); }
+      return;
+    }
+    (FACES[def.face] || FACES.classic)(ctx, { eyes, a, hurt, lid: def.color });
+  }
+  function drawFighterBody(ctx, def, o, white, hurt) {            // todo menos el arma, en coordenadas de la cara
+    deco(ctx, lookId(def), 'back', o);
+    drawBall(ctx, def, def.color, white);
+    deco(ctx, lookId(def), 'mid', o);
+    drawFace(ctx, def, o.eyes, o.a, hurt);
+    deco(ctx, lookId(def), 'front', o);
+  }
+
   /* ---------- retrato (para pruebas y para enseñar al personaje en grande) ---------- */
-  function portrait(ctx, def, t, crown) {
-    const col = def.color, a = 0, eyes = eyesFor(0);
-    const o = { a, eyes, t: t || 0, col };
+  function portrait(ctx, def, t, crown, a) {
+    const col = def.color, eyes = eyesFor(a || 0);
+    const o = { a: a || 0, eyes, t: t || 0, col };
     ctx.save(); weapon(ctx, def, col, 6); ctx.restore();
-    deco(ctx, def.id, 'back', o);
-    const rg = ctx.createRadialGradient(-8, -9, 3, 0, 0, R); rg.addColorStop(0, '#ffffffcc'); rg.addColorStop(0.35, col); rg.addColorStop(1, col);
-    ctx.beginPath(); ctx.arc(0, 0, R, 0, 6.283); ctx.fillStyle = rg; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = DARK; ctx.stroke();
-    deco(ctx, def.id, 'mid', o);
-    drawEyes(ctx, eyes, 0, false);
-    deco(ctx, def.id, 'front', o);
+    drawFighterBody(ctx, def, o, false, false);
     if (crown) {
       ctx.fillStyle = '#ffd166'; ctx.strokeStyle = DARK; ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.beginPath();
       const cy = -R - 16; ctx.moveTo(-16, cy); ctx.lineTo(-18, cy - 18); ctx.lineTo(-8, cy - 9); ctx.lineTo(0, cy - 22); ctx.lineTo(8, cy - 9); ctx.lineTo(18, cy - 18); ctx.lineTo(16, cy); ctx.closePath(); ctx.fill(); ctx.stroke();
     }
   }
 
-  root.DuelLooks = { weapon, deco, portrait, eyesFor, drawEyes };
+  root.DuelLooks = { weapon, deco, portrait, eyesFor, drawEyes, drawFace, drawBall, drawFighterBody, lookId, FACES, FACE_IDS, LOOK_IDS: Object.keys(LOOKS), WEAPON_IDS: Object.keys(WEAPONS) };
 })(typeof window !== 'undefined' ? window : globalThis);

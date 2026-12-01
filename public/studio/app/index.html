@@ -12,7 +12,7 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Inter:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="app.css?v=4">
+<link rel="stylesheet" href="app.css?v=5">
 <script defer src="https://cloud.umami.is/script.js" data-website-id="85313345-61e7-43d0-9200-e1e60b2d9753"></script>
 </head>
 <body>
@@ -48,7 +48,10 @@
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.2"/><circle cx="15.5" cy="15.5" r="1.2"/><circle cx="15.5" cy="8.5" r="1.2"/><circle cx="8.5" cy="15.5" r="1.2"/></svg>
         Random
       </button>
-      <span class="soon-chip" title="Coming next">Create · soon</span>
+      <button type="button" class="text-btn gold" id="createBtn" data-umami-event="app-create-open">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        Create
+      </button>
     </div>
     <div class="roster" id="roster"></div>
     <footer class="cta-bar">
@@ -154,6 +157,86 @@
     </a>
     <div class="again"><button type="button" class="text-btn gold" id="againBtn">Make another battle</button></div>
   </section>
+  <!-- Editor de luchadores -->
+  <section class="screen" id="s-editor" aria-labelledby="edTitle" hidden>
+    <header class="top">
+      <button type="button" class="icon-btn" id="edBack" aria-label="Cancel and go back"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button>
+      <div class="title" id="edTitle">New fighter</div>
+      <span style="width:44px"></span>
+    </header>
+    <div class="ed-layout">
+      <div class="ed-preview">
+        <canvas id="edCanvas" width="720" height="460" aria-label="Live preview of your fighter"></canvas>
+        <div class="ed-tag"><b id="edTagName"></b><span id="edTagRule"></span></div>
+      </div>
+      <div class="ed-body">
+        <label class="field">Name<input type="text" id="edName" maxlength="16" autocomplete="off" spellcheck="false"></label>
+
+        <section class="ed-sec" aria-labelledby="hColor">
+          <h2 id="hColor">Color</h2>
+          <div class="color-row">
+            <canvas id="wheel" width="400" height="400" role="slider" tabindex="0" aria-label="Color wheel: hue and saturation. Use arrow keys."></canvas>
+            <div class="color-side">
+              <label class="mini">Brightness<input type="range" id="edValue" min="25" max="100" value="100"></label>
+              <div class="swatches" id="swatches"></div>
+              <label class="mini">Hex<input type="text" id="edHex" maxlength="7" autocomplete="off" spellcheck="false"></label>
+            </div>
+          </div>
+        </section>
+
+        <section class="ed-sec" aria-labelledby="hFace">
+          <h2 id="hFace">Face</h2>
+          <div class="seg" role="tablist" aria-label="Face type" id="faceTabs">
+            <button type="button" role="tab" data-fm="preset">Pick one</button>
+            <button type="button" role="tab" data-fm="draw">Draw it</button>
+            <button type="button" role="tab" data-fm="photo">Use a photo</button>
+          </div>
+          <div class="grid4" id="faceGrid"></div>
+          <div class="pad-wrap" id="faceDraw" hidden>
+            <canvas id="drawCanvas" class="pad" width="512" height="512" aria-label="Drawing pad for the face"></canvas>
+            <div class="tools" id="drawTools"></div>
+          </div>
+          <div class="pad-wrap" id="facePhoto" hidden>
+            <label class="upload"><input type="file" id="photoIn" accept="image/*">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
+              <span id="photoLabel">Choose a photo</span></label>
+            <canvas id="photoCanvas" class="pad" width="512" height="512" aria-label="Photo crop: drag to move"></canvas>
+            <label class="mini">Zoom<input type="range" id="photoZoom" min="100" max="400" value="100"></label>
+            <p class="note" id="photoNote">We fit the face to the ball automatically. Drag to adjust.</p>
+            <label class="check"><input type="checkbox" id="edConsent"><span>I have permission to use this photo.</span></label>
+          </div>
+        </section>
+
+        <section class="ed-sec" aria-labelledby="hLook"><h2 id="hLook">Look</h2><div class="grid4" id="lookGrid"></div></section>
+        <section class="ed-sec" aria-labelledby="hWeapon"><h2 id="hWeapon">Weapon</h2><div class="grid4" id="weaponGrid"></div></section>
+        <section class="ed-sec" aria-labelledby="hPower"><h2 id="hPower">Power</h2><div class="chips" id="powerChips" role="radiogroup" aria-label="Power"></div></section>
+
+        <section class="ed-sec" aria-labelledby="hStats">
+          <h2 id="hStats">Stats</h2>
+          <div class="seg" role="tablist" aria-label="Stats mode" id="statTabs">
+            <button type="button" role="tab" data-sm="auto">Auto-balance</button>
+            <button type="button" role="tab" data-sm="custom">Custom</button>
+          </div>
+          <p class="note" id="statNote"></p>
+          <div class="sliders" id="statSliders"></div>
+          <div class="meter" id="meter">
+            <div class="meter-top"><span>Win rate vs the roster</span><b id="meterVal">–</b></div>
+            <div class="meter-bar"><span id="meterFill"></span><i aria-hidden="true"></i></div>
+            <div class="meter-foot"><em id="meterLabel">Not tested yet</em><button type="button" class="text-btn gold" id="testBtn">Test now</button></div>
+          </div>
+        </section>
+        <div class="ed-danger"><button type="button" class="text-btn danger" id="edDelete" hidden>Delete this fighter</button></div>
+        <p class="ed-err" id="edErr" role="alert"></p>
+      </div>
+    </div>
+    <footer class="cta-bar">
+      <button type="button" class="cta" id="edSave" data-umami-event="app-create-save">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>
+        <span id="edSaveLabel">Save fighter</span>
+      </button>
+    </footer>
+  </section>
+
   <!-- Torneo y liga -->
   <section class="screen" id="s-event" aria-labelledby="h-event" hidden>
     <header class="top">
@@ -188,6 +271,8 @@
 <script src="/studio/duel/matter.min.js"></script>
 <script src="/studio/duel/sim.js"></script>
 <script src="/studio/duel/looks.js"></script>
-<script src="app.js?v=4"></script>
+<script src="/studio/duel/custom.js"></script>
+<script src="app.js?v=5"></script>
+<script src="editor.js?v=5"></script>
 </body>
 </html>

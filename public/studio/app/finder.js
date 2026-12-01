@@ -32,7 +32,26 @@ function analyse(seed, a, b) {
   };
 }
 
+// Equilibrio: % de victorias de un luchador contra varios rivales (la mitad de los combates con los lados cambiados).
+function winrate(def, opps, per) {
+  CHARACTERS[def.id] = def;
+  let wins = 0, total = 0, steps = 0;
+  for (const o of opps) {
+    CHARACTERS[o.id] = o;
+    for (let k = 0; k < per; k++) {
+      const swap = k % 2 === 1, seed = (Math.random() * 1e9) >>> 0;
+      const sim = create(seed, swap ? [o, def] : [def, o]);
+      while (!sim.state.done) sim.step();
+      if (sim.state.winner === (swap ? 1 : 0)) wins++;
+      total++; steps += sim.state.step;
+    }
+  }
+  return { rate: wins / Math.max(1, total), fights: total, avgSecs: steps / Math.max(1, total) / 60 };
+}
+
 self.onmessage = (e) => {
+  (e.data.defs || []).forEach((d) => { CHARACTERS[d.id] = d; });      // luchadores creados por el usuario (solo física)
+  if (e.data.type === 'winrate') { self.postMessage({ type: 'winrate', id: e.data.id, ...winrate(e.data.def, e.data.opps, e.data.per || 10) }); return; }
   const { a, b, n, id } = e.data;
   const out = [];
   for (let i = 0; i < n; i++) {
