@@ -11,7 +11,7 @@
   // abajo la descripción, la música y la barra (~215), y a la derecha los botones de me gusta/comentarios (~90, desde y≈395).
   const SAFE = { top: 112, bottom: CH - 215, left: 30, right: CW - 30 };       // márgenes simétricos: todo va centrado en la pantalla
   const BTN_X = 437;                                                          // los botones de la derecha empiezan hacia x≈437 (desde y≈395)
-  const PANEL_H = 78, ARENA_Y = SAFE.top + PANEL_H + 6;                       // la cabecera va justo bajo la zona tapada
+  const PANEL_H = 106, ARENA_Y = SAFE.top + PANEL_H + 6;                       // la cabecera va justo bajo la zona tapada
   const SC = Math.min((SAFE.bottom - ARENA_Y) / H, 380 / W);                  // arena de 540×720 escalada; máx. 380 de ancho para no rozar los botones
   const AX = (CW - W * SC) / 2, AY = ARENA_Y + ((SAFE.bottom - ARENA_Y) - H * SC) / 2;
   let guides = false;
@@ -144,6 +144,9 @@
   let sim, seed, intro, popups, flash, shownHp, evIndex, winnerAge;
   let parts, rings, conf, trails, tips, freeze, punch, shakeAmt, whiteFlash, combo, caption;
   let speed = 1, recording = null;
+  let camX = W / 2, camY = H / 2, camZ = 1;                          // cámara dentro de la arena: se acerca a los luchadores para que se vean grandes en el móvil
+  const CAM_ON = new URLSearchParams(location.search).get('cam') !== '0', CAM_MAX = 1.5, CAM_PAD = 215;
+  let camVW = W / 2, camVH = H / 2;                                   // mitad de lo que se ve ahora de la arena (para mantener los textos dentro)
   let pick = [ORDER[0], ORDER[1]], serie = '';                      // pareja elegida y marcador de la serie
   const EMBED = !!new URLSearchParams(location.search).get('embed');   // modo demo: sin botones, combates en bucle
 
@@ -184,7 +187,7 @@
     $('selA').value = pick[0]; $('selB').value = pick[1];
     intro = INTRO; popups = []; parts = []; rings = []; conf = []; flash = [0, 0]; trails = [[], []]; tips = [[], []];
     evIndex = 0; winnerAge = 0; freeze = 0; punch = 0; shakeAmt = 0; whiteFlash = 0; combo = { who: -1, n: 0 }; intensity = 0;
-    shownHp = sim.fighters.map((f) => f.hp);
+    shownHp = sim.fighters.map((f) => f.hp); camX = W / 2; camY = H / 2; camZ = 1;
     $('seedLabel').textContent = 'seed ' + seed;
     try { const u = new URL(location.href); u.searchParams.set('seed', seed); u.searchParams.set('a', pick[0]); u.searchParams.set('b', pick[1]); history.replaceState(null, '', u); } catch (e) {}
     caption = { text: sim.fighters[0].def.name + ' vs ' + sim.fighters[1].def.name, color: '#e9ecf5' };
@@ -246,20 +249,25 @@
   }
   const easeOutBack = (k) => { const c = 1.9; k = Math.min(1, Math.max(0, k)); return 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2); };
 
+  function fitText(str, x, y, size, minSize, maxW, color, align, weight) {      // reduce la letra hasta que el texto cabe en su columna
+    let sz = size; ctx.font = (weight || 600) + ' ' + sz + 'px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+    while (sz > minSize && ctx.measureText(str).width > maxW) { sz -= 0.5; ctx.font = (weight || 600) + ' ' + sz + 'px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif'; }
+    text(str, x, y, sz, color, align, weight);
+  }
   function drawPanel(f, side) {
     const gap = 30, w = (SAFE.right - SAFE.left - gap) / 2, x = side === 0 ? SAFE.left : SAFE.left + w + gap, y0 = SAFE.top, d = f.def;
     const low = shownHp[side] / d.hp < 0.25, jit = low && !sim.state.done ? Math.sin(sim.state.step * 1.7) * 1.2 : 0;
-    text(d.name, x, y0 + 12, 20, d.color, 'left');
-    text(d.weapon + ' · ' + d.rule, x, y0 + 31, 10, '#8b93ad', 'left', 600);
-    const pct = Math.max(0, shownHp[side] / d.hp), by = y0 + 42 + jit;
-    ctx.fillStyle = '#232839'; roundRect(x, by, w, 17, 8.5); ctx.fill();
+    text(d.name, x, y0 + 14, 27, d.color, 'left');
+    fitText(d.rule.charAt(0).toUpperCase() + d.rule.slice(1), x, y0 + 38, 15, 11, w, '#b4bbd4', 'left', 700);   // solo la regla: el arma ya se ve en pantalla
+    const pct = Math.max(0, shownHp[side] / d.hp), by = y0 + 52 + jit, bh = 25;
+    ctx.fillStyle = '#232839'; roundRect(x, by, w, bh, bh / 2); ctx.fill();
     if (pct > 0) {
-      const c = pct > 0.5 ? d.color : pct > 0.25 ? '#ffd166' : '#ef476f', bw = Math.max(17, w * pct);
-      ctx.fillStyle = c; roundRect(x, by, bw, 17, 8.5); ctx.fill();
-      ctx.fillStyle = '#ffffff'; ctx.globalAlpha = 0.25; roundRect(x, by, bw, 8, 4); ctx.fill(); ctx.globalAlpha = 1;
+      const c = pct > 0.5 ? d.color : pct > 0.25 ? '#ffd166' : '#ef476f', bw = Math.max(bh, w * pct);
+      ctx.fillStyle = c; roundRect(x, by, bw, bh, bh / 2); ctx.fill();
+      ctx.fillStyle = '#ffffff'; ctx.globalAlpha = 0.25; roundRect(x, by, bw, bh / 2, bh / 4); ctx.fill(); ctx.globalAlpha = 1;
     }
-    text(Math.ceil(f.hp) + ' HP', x + w / 2, by + 9, 11, '#0b0d14', 'center', 800);
-    text('DMG ' + f.dmg + '  ·  hits ' + f.hits, x, y0 + 72, 13, '#e9ecf5', 'left', 700);
+    text(Math.ceil(f.hp) + ' HP', x + w / 2, by + bh / 2 + 1, 16, '#0b0d14', 'center', 900);
+    text('DMG ' + f.dmg + '  ·  hits ' + f.hits, x, y0 + 93, 18, '#e9ecf5', 'left', 800);
   }
 
   function bladeGeometry(f) {                                  // dirección de la hoja y su punta
@@ -343,7 +351,7 @@
     const minPct = Math.min(...sim.fighters.map((f) => f.hp / f.def.hp));
     intensity = 1 - minPct;
     sim.fighters.forEach((f, i) => { shownHp[i] += (f.hp - shownHp[i]) * 0.2; if (flash[i] > 0) flash[i]--; drawPanel(f, i); });
-    text('VS', CW / 2, SAFE.top + 50, 14, '#8b93ad', 'center');
+    text('VS', CW / 2, SAFE.top + 65, 18, '#8b93ad', 'center', 900);
 
     // trazas de movimiento
     if (intro <= 0 && !sim.state.done) sim.fighters.forEach((f, i) => {
@@ -358,6 +366,15 @@
     const bgGrad = ctx.createRadialGradient(W / 2, H / 2, 40, W / 2, H / 2, H * 0.7); bgGrad.addColorStop(0, '#171b2a'); bgGrad.addColorStop(1, '#0e111b');
     ctx.fillStyle = bgGrad; roundRect(0, 0, W, H, 18); ctx.fill();
     ctx.save(); roundRect(0, 0, W, H, 18); ctx.clip();
+    if (CAM_ON) {                                                    // cámara: encuadra a los dos luchadores (nunca sale de la arena)
+      const a = sim.fighters[0].ball.position, b = sim.fighters[1].ball.position;
+      const tz = intro > 0 ? 1 : Math.max(1, Math.min(CAM_MAX, W / (Math.abs(a.x - b.x) + CAM_PAD), H / (Math.abs(a.y - b.y) + CAM_PAD)));
+      camZ += (tz - camZ) * (tz < camZ ? 0.2 : 0.06);   // se aleja rápido si se separan, se acerca despacio
+      const vw = W / camZ / 2, vh = H / camZ / 2; camVW = vw; camVH = vh;
+      camX += (Math.min(W - vw, Math.max(vw, (a.x + b.x) / 2)) - camX) * 0.2; camY += (Math.min(H - vh, Math.max(vh, (a.y + b.y) / 2)) - camY) * 0.2;
+      camX = Math.min(W - vw, Math.max(vw, camX)); camY = Math.min(H - vh, Math.max(vh, camY));
+    }
+    ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(camZ, camZ); ctx.translate(-camX, -camY);
     ctx.strokeStyle = '#1d2336'; ctx.lineWidth = 1;
     const off = (sim.state.step * 0.3) % 45;
     for (let x = -off; x <= W; x += 45) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
@@ -371,9 +388,11 @@
     ctx.globalAlpha = 1;
     for (const p of popups) {
       const k = p.age / p.max, pop = p.age < 8 ? 1 + (1 - p.age / 8) * 0.7 : 1;
-      ctx.globalAlpha = Math.max(0, 1 - Math.max(0, k - 0.5) * 2); text(p.text, p.x, p.y - k * p.rise, p.size * pop, p.color, 'center', 900, p.outline); p.age++;
+      const hw = p.text.length * p.size * pop * 0.34 + 6, px = Math.min(camX + camVW - hw, Math.max(camX - camVW + hw, p.x)), py = Math.min(camY + camVH - p.size, Math.max(camY - camVH + p.size, p.y - k * p.rise));   // el texto nunca se sale de lo que se ve
+      ctx.globalAlpha = Math.max(0, 1 - Math.max(0, k - 0.5) * 2); text(p.text, px, py, p.size * pop, p.color, 'center', 900, p.outline); p.age++;
     }
     ctx.globalAlpha = 1; popups = popups.filter((p) => p.age < p.max);
+    ctx.restore();                                                   // fin de la cámara: el borde de peligro queda fijo
     if (minPct < 0.25 && !sim.state.done) {                          // peligro: borde rojo que late
       const dg = ctx.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, H * 0.75); dg.addColorStop(0, '#ef476f00'); dg.addColorStop(1, '#ef476f');
       ctx.globalAlpha = 0.16 + 0.12 * Math.sin(sim.state.step * 0.2); ctx.fillStyle = dg; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1;
@@ -384,7 +403,7 @@
 
     // mensaje del último evento y marca de agua, dentro de la arena (zona segura)
     ctx.save(); ctx.translate(AX, AY); ctx.scale(SC, SC);
-    text(caption.text, W / 2, H - 52, 17, caption.color, 'center', 800, '#0b0d14');
+    text(caption.text, W / 2, H - 52, 19, caption.color, 'center', 800, '#0b0d14');
     text('gravle.app', W / 2, H - 22, 22, '#ffffff88', 'center', 900, '#0b0d14');
     ctx.restore();
     if (intro > 0) renderIntro();
