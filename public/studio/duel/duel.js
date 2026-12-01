@@ -16,7 +16,7 @@
   const AX = (CW - W * SC) / 2, AY = ARENA_Y + ((SAFE.bottom - ARENA_Y) - H * SC) / 2;
   let guides = false;
   const FPS_STEP = 1000 / 60;
-  const INTRO = 64, WIN_OVERLAY = 70, WIN_END = 300;   // fotogramas: presentación, aparece el ganador, fin del clip
+  const INTRO = 180, WIN_OVERLAY = 70, WIN_END = 300;   // fotogramas: presentación, aparece el ganador, fin del clip
   const $ = (id) => document.getElementById(id);
   const rnd = (a, b) => a + Math.random() * (b - a);   // solo para efectos visuales: el combate (sim.js) no usa azar del navegador
 
@@ -405,8 +405,8 @@
   function renderIntro() {
     const t = INTRO - intro, A = sim.fighters[0].def, B = sim.fighters[1].def, top = SAFE.top, bot = SAFE.bottom;
     const fade = intro < 10 ? intro / 10 : 1;
-    const pa = easeOutCubic(t / 10), pb = easeOutCubic((t - 8) / 10);
-    const shake = t >= 24 && t < 32 ? (Math.random() - 0.5) * 8 * (1 - (t - 24) / 8) : 0;
+    const pa = easeOutCubic(t / 12), pb = easeOutCubic((t - 50) / 12);
+    const shake = t >= 148 && t < 156 ? (Math.random() - 0.5) * 8 * (1 - (t - 148) / 8) : 0;
     ctx.save(); ctx.globalAlpha = fade; ctx.translate(shake, shake * 0.6);
     ctx.beginPath(); ctx.rect(0, top, CW, bot - top); ctx.clip();
     ctx.fillStyle = 'rgba(11,13,20,0.94)'; ctx.fillRect(0, top, CW, bot - top);
@@ -438,9 +438,9 @@
     if (serie) { pill(CW / 2, top + 16, 330, 26, 'rgba(255,209,102,0.16)'); text('SERIES · ' + serie, CW / 2, top + 16.5, 15, '#ffd166', 'center', 800); }
 
     // VS y FIGHT!
-    if (t >= 22 && t < 40) { const k = easeOutBack((t - 22) / 8); ctx.save(); ctx.translate(CW / 2, 400); ctx.rotate(-0.08); ctx.scale(k, k); text('VS', 0, 0, 96, '#ffd166', 'center', 900, '#0b0d14'); ctx.restore(); }
-    if (t >= 40) { const k = easeOutBack((t - 40) / 6), j = t < 46 ? (Math.random() - 0.5) * 6 : 0; ctx.save(); ctx.translate(CW / 2 + j, 400 + j); ctx.rotate(-0.06); ctx.scale(k, k); text('FIGHT!', 0, 0, 108, '#ffd166', 'center', 900, '#0b0d14'); ctx.restore(); }
-    if (!audio && t > 14) text('tap the screen for sound', CW / 2, bot - 6, 12, '#8b93ad', 'center', 700);
+    if (t >= 112 && t < 146) { const k = easeOutBack((t - 112) / 8); ctx.save(); ctx.translate(CW / 2, 400); ctx.rotate(-0.08); ctx.scale(k, k); text('VS', 0, 0, 96, '#ffd166', 'center', 900, '#0b0d14'); ctx.restore(); }
+    if (t >= 146) { const k = easeOutBack((t - 146) / 6), j = t < 152 ? (Math.random() - 0.5) * 6 : 0; ctx.save(); ctx.translate(CW / 2 + j, 400 + j); ctx.rotate(-0.06); ctx.scale(k, k); text('FIGHT!', 0, 0, 108, '#ffd166', 'center', 900, '#0b0d14'); ctx.restore(); }
+    if (!audio && t > 60) text('tap the screen for sound', CW / 2, bot - 6, 12, '#8b93ad', 'center', 700);
     ctx.restore();
   }
 
@@ -525,8 +525,8 @@
     while (acc >= FPS_STEP && ticks < 8) {
       acc -= FPS_STEP; ticks++;
       if (intro > 0) {
-        intro--; { const t = INTRO - intro; if (t === 8 || t === 17) sfx.slam(0.7); if (t === 24) { sfx.slam(1); whiteFlash = 0.3; } if (t === 14 || t === 22) shakeAmt = 6; }
-        if (intro === 24) { sfx.stinger(); musicStart(); whiteFlash = 0.25; punch = 0.8; }
+        intro--; { const t = INTRO - intro; if (t === 6 || t === 56) { sfx.slam(0.7); shakeAmt = 6; } if (t === 112) sfx.slam(0.8); if (t === 148) { sfx.slam(1); whiteFlash = 0.3; } }
+        if (intro === INTRO - 148) { sfx.stinger(); musicStart(); whiteFlash = 0.25; punch = 0.8; }
         updateFx(1); continue;
       }
       if (freeze > 0) { freeze--; updateFx(0.15); continue; }       // congelado al golpear: da peso a cada impacto
