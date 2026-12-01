@@ -11,7 +11,8 @@
     "deploy": "wrangler deploy",
     "studio:test": "node scripts/studio-sim.mjs",
     "waitlist": "wrangler d1 execute physle --remote --command \"SELECT email, use_case, source, datetime(created_at/1000, 'unixepoch') AS joined FROM waitlist ORDER BY id\"",
-    "waitlist:count": "wrangler d1 execute physle --remote --command \"SELECT COUNT(*) AS people FROM waitlist\""
+    "waitlist:count": "wrangler d1 execute physle --remote --command \"SELECT COUNT(*) AS people FROM waitlist\"",
+    "studio:matrix": "node scripts/studio-matrix.mjs"
   },
   "dependencies": {
     "matter-js": "0.19.0"

@@ -12,19 +12,41 @@
   const HIT_COOLDOWN = 12;         // pasos entre dos golpes del mismo luchador (evita golpes dobles)
   const TUNE = { steer: 0.06, stall: 45, lungeEvery: 40, lungeLen: 26, lungeSpeed: 1.9, lungeSteer: 0.6, ramp: 0.5 };    // cuánto se curva cada bola hacia su rival (0 = rebota en línea recta)
 
-  // Personajes. «grow» y «spinGrow» son la regla de crecimiento: lo que mejora con cada golpe acertado.
+  // Personajes. Cada uno tiene una regla de crecimiento: lo que mejora con cada golpe acertado.
+  //   grow = daño que suma por golpe · spinGrow = multiplica el giro · speedGrow = multiplica la velocidad.
   const CHARACTERS = {
     sword: {
       id: 'sword', name: 'Sir Slash', weapon: 'Sword', color: '#4cc9f0',
-      hp: 150, dmg: 5, grow: 2, spin: 0.040, spinGrow: 1, bladeLen: 74, bladeW: 10, speed: 5,
+      hp: 150, dmg: 5, grow: 2, spin: 0.040, spinGrow: 1, speedGrow: 1, bladeLen: 74, bladeW: 10, speed: 5,
       rule: '+2 damage per hit',
     },
     dagger: {
       id: 'dagger', name: 'Pip', weapon: 'Dagger', color: '#f72585',
-      hp: 150, dmg: 2, grow: 1, spin: 0.085, spinGrow: 1.07, bladeLen: 44, bladeW: 8, speed: 6,
+      hp: 150, dmg: 4, grow: 1, spin: 0.085, spinGrow: 1.07, speedGrow: 1, bladeLen: 44, bladeW: 8, speed: 6,
       rule: '+1 damage and spins faster',
     },
+    axe: {
+      id: 'axe', name: 'Brutus', weapon: 'Axe', color: '#ff9f1c',
+      hp: 150, dmg: 7, grow: 1, spin: 0.036, spinGrow: 1, speedGrow: 1, bladeLen: 56, bladeW: 22, speed: 4.7,
+      rule: 'heavy hits, +1 damage per hit',
+    },
+    spear: {
+      id: 'spear', name: 'Rook', weapon: 'Spear', color: '#06d6a0',
+      hp: 150, dmg: 4, grow: 2, spin: 0.050, spinGrow: 1, speedGrow: 1, bladeLen: 96, bladeW: 6, speed: 5.2,
+      rule: 'long reach, +2 damage per hit',
+    },
+    hammer: {
+      id: 'hammer', name: 'Thump', weapon: 'Hammer', color: '#b388ff',
+      hp: 150, dmg: 7, grow: 1, spin: 0.022, spinGrow: 1, speedGrow: 1, bladeLen: 52, bladeW: 28, speed: 4,
+      rule: 'huge hits, +1 damage per hit',
+    },
+    rapier: {
+      id: 'rapier', name: 'Zap', weapon: 'Rapier', color: '#c6f432',
+      hp: 150, dmg: 3, grow: 2, spin: 0.070, spinGrow: 1.04, speedGrow: 1.05, bladeLen: 84, bladeW: 6, speed: 6.4,
+      rule: '+1 damage, faster every hit',
+    },
   };
+  const ORDER = ['sword', 'dagger', 'axe', 'spear', 'hammer', 'rapier'];
 
   // Generador de números con semilla (mulberry32).
   function rng(seed) {
@@ -101,6 +123,7 @@
         A.hits++; A.totalDamage += removed;
         A.dmg += A.def.grow;                                   // regla de crecimiento
         A.spin = Math.min(0.2, A.spin * A.def.spinGrow);
+        A.speed = Math.min(A.def.speed * 1.5, A.speed * (A.def.speedGrow || 1));
         state.shake = 8;
         state.events.push({ step: state.step, type: 'hit', by: atk, to: def, dmg: dealt, hp: D.hp, nextDmg: A.dmg, x: D.ball.position.x, y: D.ball.position.y });
         if (D.hp <= 0) { finish(atk, 'ko'); return; }
@@ -154,5 +177,5 @@
     return { winner, reason, steps: step, hp: sim.fighters.map((f) => f.hp), hits: sim.fighters.map((f) => f.hits), hash };
   }
 
-  root.DuelSim = { W, H, DT, R, TUNE, CHARACTERS, create, runToEnd, rng };
+  root.DuelSim = { W, H, DT, R, TUNE, CHARACTERS, ORDER, create, runToEnd, rng };
 })(typeof window !== 'undefined' ? window : globalThis);

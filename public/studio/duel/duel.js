@@ -1,7 +1,7 @@
 // Gravle Studio · pantalla del duelo: dibujo, efectos, música y sonidos sintetizados, ganador y grabación del clip (con audio).
 (function () {
   'use strict';
-  const { W, H, R, create } = window.DuelSim;
+  const { W, H, R, create, CHARACTERS, ORDER } = window.DuelSim;
   const canvas = document.getElementById('c');
   const ctx = canvas.getContext('2d');
   const S = canvas.width / 540;          // el lienzo se diseña a 540×960 y se escala (1080×1920 = vertical de TikTok)
@@ -15,7 +15,7 @@
   const AX = (CW - W * SC) / 2, AY = ARENA_Y + ((SAFE.bottom - ARENA_Y) - H * SC) / 2;
   let guides = false;
   const FPS_STEP = 1000 / 60;
-  const INTRO = 100, WIN_OVERLAY = 70, WIN_END = 290;   // fotogramas: presentación, aparece el ganador, fin del clip
+  const INTRO = 50, WIN_OVERLAY = 70, WIN_END = 290;   // fotogramas: presentación, aparece el ganador, fin del clip
   const $ = (id) => document.getElementById(id);
   const rnd = (a, b) => a + Math.random() * (b - a);   // solo para efectos visuales: el combate (sim.js) no usa azar del navegador
 
@@ -138,18 +138,49 @@
   let sim, seed, intro, popups, flash, shownHp, evIndex, winnerAge;
   let parts, rings, conf, trails, tips, freeze, punch, shakeAmt, whiteFlash, combo, caption;
   let speed = 1, recording = null;
+  let pick = [ORDER[0], ORDER[1]], serie = '';                      // pareja elegida y marcador de la serie
   const EMBED = !!new URLSearchParams(location.search).get('embed');   // modo demo: sin botones, combates en bucle
+
+  function validId(id) { return ORDER.includes(id); }
+  function fixPair() { if (pick[0] === pick[1]) pick[1] = ORDER[(ORDER.indexOf(pick[0]) + 1) % ORDER.length]; }
+  function randomPair() {
+    const a = ORDER[Math.floor(Math.random() * ORDER.length)]; let b;
+    do { b = ORDER[Math.floor(Math.random() * ORDER.length)]; } while (b === a);
+    pick = [a, b];
+  }
+  function pairFromUrl() {
+    const q = new URLSearchParams(location.search), a = q.get('a'), b = q.get('b');
+    if (validId(a) && validId(b) && a !== b) pick = [a, b];
+  }
+
+  /* rivalidades: cuántas veces ha ganado cada uno en esta pareja (se guarda en el navegador; un mismo combate no cuenta dos veces) */
+  const RIV_KEY = 'gravle-studio-rivalries';
+  const rivKey = () => [...pick].sort().join('-');
+  function rivLoad() { try { return JSON.parse(localStorage.getItem(RIV_KEY)) || {}; } catch (e) { return {}; } }
+  function rivSave(all) { try { localStorage.setItem(RIV_KEY, JSON.stringify(all)); } catch (e) {} }
+  function rivText() {
+    const r = rivLoad()[rivKey()]; if (!r) return '';
+    const wa = r.w[pick[0]] || 0, wb = r.w[pick[1]] || 0; if (!wa && !wb) return '';
+    return CHARACTERS[pick[0]].name + ' ' + wa + ' – ' + wb + ' ' + CHARACTERS[pick[1]].name;
+  }
+  function rivCount() {
+    if (EMBED) return;
+    const all = rivLoad(), k = rivKey(), r = all[k] || { w: {}, seeds: [] }, id = sim.fighters[sim.state.winner].def.id;
+    if (!r.seeds.includes(seed)) { r.seeds.push(seed); if (r.seeds.length > 300) r.seeds.shift(); r.w[id] = (r.w[id] || 0) + 1; all[k] = r; rivSave(all); }
+    serie = rivText();
+  }
 
   function randomSeed() { return (Math.random() * 1e9) >>> 0; }
   function seedFromUrl() { const v = new URLSearchParams(location.search).get('seed'); return v && /^\d+$/.test(v) ? Number(v) : null; }
 
   function start(newSeed) {
-    seed = newSeed; sim = create(seed);
+    fixPair(); seed = newSeed; sim = create(seed, [CHARACTERS[pick[0]], CHARACTERS[pick[1]]]); serie = rivText();
+    $('selA').value = pick[0]; $('selB').value = pick[1];
     intro = INTRO; popups = []; parts = []; rings = []; conf = []; flash = [0, 0]; trails = [[], []]; tips = [[], []];
     evIndex = 0; winnerAge = 0; freeze = 0; punch = 0; shakeAmt = 0; whiteFlash = 0; combo = { who: -1, n: 0 }; intensity = 0;
     shownHp = sim.fighters.map((f) => f.hp);
     $('seedLabel').textContent = 'seed ' + seed;
-    try { const u = new URL(location.href); u.searchParams.set('seed', seed); history.replaceState(null, '', u); } catch (e) {}
+    try { const u = new URL(location.href); u.searchParams.set('seed', seed); u.searchParams.set('a', pick[0]); u.searchParams.set('b', pick[1]); history.replaceState(null, '', u); } catch (e) {}
     caption = { text: sim.fighters[0].def.name + ' vs ' + sim.fighters[1].def.name, color: '#e9ecf5' };
     musicStop(0.03); sfx.riser();
   }
@@ -357,13 +388,14 @@
   }
 
   function renderIntro() {
-    const t = INTRO - intro, f0 = sim.fighters[0].def, f1 = sim.fighters[1].def;
+    const t = (INTRO - intro) * 1.8, f0 = sim.fighters[0].def, f1 = sim.fighters[1].def;
     ctx.fillStyle = 'rgba(11,13,20,' + (intro > 25 ? 0.82 : 0.82 * intro / 25) + ')'; ctx.fillRect(0, 0, W, H);
     const a = Math.min(1, t / 14), b = Math.min(1, Math.max(0, (t - 14) / 14)), c = Math.min(1, Math.max(0, (t - 26) / 14));
     ctx.save(); ctx.translate(-(1 - a) * 300, 0); text(f0.name, W / 2, 240, 50, f0.color, 'center', 900, '#0b0d14'); text(f0.weapon + ' · ' + f0.rule, W / 2, 280, 15, '#c8cfe3', 'center', 700); ctx.restore();
     ctx.save(); ctx.translate(W / 2, 340); ctx.scale(easeOutBack(b), easeOutBack(b)); text('VS', 0, 0, 30, '#ffd166', 'center', 900, '#0b0d14'); ctx.restore();
     ctx.save(); ctx.translate((1 - c) * 300, 0); text(f1.name, W / 2, 410, 50, f1.color, 'center', 900, '#0b0d14'); text(f1.weapon + ' · ' + f1.rule, W / 2, 450, 15, '#c8cfe3', 'center', 700); ctx.restore();
-    if (intro < 42) { const k = easeOutBack((42 - intro) / 8); ctx.save(); ctx.translate(W / 2, 560); ctx.rotate(-0.06); ctx.scale(k, k); text('FIGHT!', 0, 0, 78, '#ffd166', 'center', 900, '#0b0d14'); ctx.restore(); }
+    if (serie) text('Series · ' + serie, W / 2, 486, 14, '#ffd166', 'center', 800, '#0b0d14');
+    if (intro < 24) { const k = easeOutBack((24 - intro) / 6); ctx.save(); ctx.translate(W / 2, 560); ctx.rotate(-0.06); ctx.scale(k, k); text('FIGHT!', 0, 0, 78, '#ffd166', 'center', 900, '#0b0d14'); ctx.restore(); }
     if (!audio && t > 10) text('🔊 tap the screen for sound', W / 2, H - 24, 13, '#8b93ad', 'center', 700);
   }
 
@@ -386,6 +418,7 @@
       text(w.def.name + ': ' + w.hits + ' hits · ' + w.totalDamage + ' damage · ' + Math.ceil(w.hp) + ' HP left', 0, 92, 14, '#e9ecf5', 'center', 600);
       text(l.def.name + ': ' + l.hits + ' hits · ' + l.totalDamage + ' damage', 0, 117, 14, '#8b93ad', 'center', 600);
       text('Fight ' + Math.round(sim.state.step / 60) + ' s · same seed replays it exactly', 0, 157, 12, '#8b93ad', 'center', 600);
+      if (serie) text('Series · ' + serie, 0, 186, 15, '#ffd166', 'center', 800);
       ctx.restore();
     }
   }
@@ -405,6 +438,7 @@
   let last = 0, acc = 0;
   function onWinTick() {
     if (winnerAge === 1) {                                           // el golpe final: explosión del perdedor
+      rivCount();
       const loser = sim.fighters[1 - sim.state.winner], p = loser.ball.position, col = loser.def.color;
       whiteFlash = 0.6; punch = 1.6; shakeAmt = 22; musicStop(0.25);
       if (sim.state.reason === 'ko') { sparks(p.x, p.y, col, 70, 2.2); ring(p.x, p.y, '#ffffff', 220, 30, 8); ring(p.x, p.y, col, 150, 26, 6); }
@@ -420,12 +454,12 @@
     while (acc >= FPS_STEP && ticks < 8) {
       acc -= FPS_STEP; ticks++;
       if (intro > 0) {
-        intro--; if (intro === 42) { sfx.stinger(); musicStart(); whiteFlash = 0.25; punch = 0.8; }
+        intro--; if (intro === 24) { sfx.stinger(); musicStart(); whiteFlash = 0.25; punch = 0.8; }
         updateFx(1); continue;
       }
       if (freeze > 0) { freeze--; updateFx(0.15); continue; }       // congelado al golpear: da peso a cada impacto
       if (!sim.state.done) { for (let k = 0; k < per; k++) { sim.step(); if (sim.state.done) break; } consumeEvents(); updateFx(per); }
-      else { winnerAge++; onWinTick(); updateFx(winnerAge < 40 ? 0.35 : 1); if (recording && winnerAge >= WIN_END) stopRecording(); if (EMBED && winnerAge >= 170) start(randomSeed()); }
+      else { winnerAge++; onWinTick(); updateFx(winnerAge < 40 ? 0.35 : 1); if (recording && winnerAge >= WIN_END) stopRecording(); if (EMBED && winnerAge >= 170) { randomPair(); start(randomSeed()); } }
     }
     if (ticks === 0 && acc > 1000) acc = 0;
     render();
@@ -465,6 +499,13 @@
   $('rec').onclick = startRecording;
   $('guides').onclick = () => { guides = !guides; $('guides').textContent = guides ? 'TikTok guides: on' : 'TikTok guides: off'; };
 
+  for (const id of ORDER) for (const sel of [$('selA'), $('selB')]) { const o = document.createElement('option'); o.value = id; o.textContent = CHARACTERS[id].name + ' · ' + CHARACTERS[id].weapon; sel.appendChild(o); }
+  $('selA').onchange = () => { if (recording) return; pick[0] = $('selA').value; fixPair(); start(randomSeed()); };
+  $('selB').onchange = () => { if (recording) return; pick[1] = $('selB').value; if (pick[0] === pick[1]) pick[0] = ORDER[(ORDER.indexOf(pick[1]) + ORDER.length - 1) % ORDER.length]; start(randomSeed()); };
+  $('rand').onclick = () => { if (!recording) { randomPair(); start(randomSeed()); } };
+  $('resetSeries').onclick = () => { if (recording) return; const all = rivLoad(); delete all[rivKey()]; rivSave(all); start(seed); };
+
+  pairFromUrl(); if (EMBED && !new URLSearchParams(location.search).get('a')) randomPair();
   start(seedFromUrl() ?? randomSeed());
   requestAnimationFrame(frame);
 })();
