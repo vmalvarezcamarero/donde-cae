@@ -22,6 +22,18 @@
   }
   const lighten = (hex) => hex + '55';
 
+  // los luchadores creados por el usuario viajan al buscador (Web Worker) solo con su física
+  function simDefs(ids) {
+    return ids.filter((id) => CHARACTERS[id] && CHARACTERS[id].custom).map((id) => { const d = Object.assign({}, CHARACTERS[id]); delete d.photoImg; delete d.drawingImg; return d; });
+  }
+  function refreshRoster() {
+    const ok = (id) => !!CHARACTERS[id];
+    state.sel = state.sel.filter(ok);
+    state.pick = state.pick.map((id, i) => ok(id) ? id : ORDER.filter((x) => x !== state.pick[1 - i])[i] || ORDER[i]);
+    state.pool = [];
+    $('roster').innerHTML = ''; renderPick();
+  }
+
   /* ---------------- 1 · elegir ---------------- */
   function renderPick() {
     const multi = state.mode !== 'battle';
@@ -51,18 +63,26 @@
     const roster = $('roster');
     if (!roster.children.length) {
       ORDER.forEach((id) => {
-        const d = CHARACTERS[id], b = document.createElement('button');
+        const d = CHARACTERS[id], w = document.createElement('div'), b = document.createElement('button');
+        w.className = 'tile-wrap';
         b.type = 'button'; b.className = 'tile'; b.dataset.id = id; b.style.setProperty('--c', d.color);
         b.innerHTML = '<canvas width="144" height="88"></canvas><span></span>';
         b.querySelector('span').textContent = d.name;
-        if (NEW.has(id)) { const n = document.createElement('em'); n.className = 'new'; n.textContent = 'NEW'; b.appendChild(n); }
+        if (!d.custom && NEW.has(id)) { const n = document.createElement('em'); n.className = 'new'; n.textContent = 'NEW'; b.appendChild(n); }
         drawPortrait(b.querySelector('canvas'), id, false);
         b.onclick = () => choose(id);
-        roster.appendChild(b);
+        w.appendChild(b);
+        if (d.custom) {
+          const e = document.createElement('button'); e.type = 'button'; e.className = 'tile-edit'; e.setAttribute('aria-label', 'Edit ' + d.name);
+          e.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>';
+          e.onclick = () => window.GravleEditor && window.GravleEditor.open(id);
+          w.appendChild(e);
+        }
+        roster.appendChild(w);
       });
       $('rosterCount').textContent = ORDER.length;
     }
-    for (const b of roster.children) {
+    for (const b of roster.querySelectorAll('.tile')) {
       const i = (multi ? state.sel : state.pick).indexOf(b.dataset.id), old = b.querySelector('.badge');
       if (old) old.remove();
       b.classList.toggle('sel', i >= 0);
@@ -109,7 +129,7 @@
       if (m.type === 'done') { state.pool = state.pool.concat(m.fights); $('simProgress').hidden = true; renderResults(); worker.terminate(); worker = null; }
     };
     worker.onerror = () => { $('simProgress').querySelector('em').textContent = 'Something went wrong. Try Re-roll.'; };
-    worker.postMessage({ a: state.pick[0], b: state.pick[1], n, id });
+    worker.postMessage({ a: state.pick[0], b: state.pick[1], n, id, defs: simDefs(state.pick) });
     $('bestTitle').textContent = 'Best of ' + (state.pool.length + n) + ' fights';
   }
   function rank(style, pool) {
@@ -233,7 +253,7 @@
         resolve(top.length ? top[Math.floor(Math.random() * top.length)] : null);
       };
       evWorker.addEventListener('message', h);
-      evWorker.postMessage({ a, b, n, id });
+      evWorker.postMessage({ a, b, n, id, defs: simDefs([a, b]) });
     });
   }
   function buildCup(ids) {
@@ -447,6 +467,12 @@
   $('againBtn').onclick = () => go(state.origin === 'event' ? 'event' : 'pick');
   document.querySelectorAll('[data-go]').forEach((b) => { b.onclick = () => go(b.dataset.go); });
 
+  SCREENS.editor = 's-editor';
+  $('createBtn').onclick = () => window.GravleEditor && window.GravleEditor.open(null);
+  // las fotos y dibujos cargan después del primer dibujo: se repinta lo visible cuando llegan
+  let imgT = 0;
+  window.addEventListener('gravle-img', () => { clearTimeout(imgT); imgT = setTimeout(() => { if (!$('s-pick').hidden) refreshRoster(); if (!$('s-fight').hidden) renderResults(); if (!$('s-event').hidden) renderEvent(); }, 60); });
+  window.GravleApp = { go, state, refreshRoster, drawPortrait, track, simDefs, SCREENS };
   renderPick();
   track('app-open');
 })();

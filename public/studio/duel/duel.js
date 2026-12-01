@@ -329,13 +329,7 @@
     const dec = { a: al, eyes, t: sim.state.step, col };
     const white = flash[side] > 0, pulse = 1 + (flash[side] > 0 ? flash[side] * 0.012 : 0) + (winner ? 0.08 : 0);
     ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(tilt); ctx.scale(face * pulse, pulse);
-    Looks.deco(ctx, f.def.id, 'back', dec);
-    const rg = ctx.createRadialGradient(-8 * face, -9, 3, 0, 0, R); rg.addColorStop(0, '#ffffffcc'); rg.addColorStop(0.35, col); rg.addColorStop(1, col);
-    ctx.beginPath(); ctx.arc(0, 0, R, 0, 6.283); ctx.fillStyle = white ? '#ffffff' : rg; ctx.fill();
-    ctx.lineWidth = 3; ctx.strokeStyle = '#0b0d14'; ctx.stroke();
-    Looks.deco(ctx, f.def.id, 'mid', dec);
-    Looks.drawEyes(ctx, eyes, al, hurt);
-    Looks.deco(ctx, f.def.id, 'front', dec);
+    Looks.drawFighterBody(ctx, f.def, dec, white, hurt);
     ctx.restore();
     if (winner) {                                                 // corona
       ctx.fillStyle = '#ffd166'; ctx.strokeStyle = '#0b0d14'; ctx.lineWidth = 2; ctx.beginPath();
