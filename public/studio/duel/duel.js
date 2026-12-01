@@ -2,6 +2,7 @@
 (function () {
   'use strict';
   const { W, H, R, create, CHARACTERS, ORDER } = window.DuelSim;
+  const Looks = window.DuelLooks;
   const canvas = document.getElementById('c');
   const ctx = canvas.getContext('2d');
   const S = canvas.width / 540;          // el lienzo se diseña a 540×960 y se escala (1080×1920 = vertical de TikTok)
@@ -291,15 +292,15 @@
     }
 
     ctx.save(); ctx.translate(0, by);
-    // hoja con brillo que crece con cada golpe (la regla de crecimiento se ve)
-    const g = bladeGeometry(f), v = f.blade.vertices;
-    ctx.shadowColor = col; ctx.shadowBlur = Math.min(34, 4 + f.hits * 3 + (f.lunge > 0 ? 12 : 0)) * S;
-    ctx.beginPath(); ctx.moveTo(v[0].x, v[0].y); for (let i = 1; i < v.length; i++) ctx.lineTo(v[i].x, v[i].y); ctx.closePath();
-    ctx.fillStyle = '#e8f0f7'; ctx.fill(); ctx.shadowBlur = 0; ctx.lineWidth = 2; ctx.strokeStyle = '#7d8aa3'; ctx.stroke();
-    ctx.strokeStyle = '#ffffffcc'; ctx.lineWidth = 1.5; ctx.beginPath();                      // brillo central
-    ctx.moveTo(p.x + g.ux * (R + 6), p.y + g.uy * (R + 6)); ctx.lineTo(g.tx - g.ux * 6, g.ty - g.uy * 6); ctx.stroke();
-    ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 5; ctx.lineCap = 'round';                     // guarda
-    ctx.beginPath(); ctx.moveTo(p.x + g.ux * (R + 2) - g.uy * 10, p.y + g.uy * (R + 2) + g.ux * 10); ctx.lineTo(p.x + g.ux * (R + 2) + g.uy * 10, p.y + g.uy * (R + 2) - g.ux * 10); ctx.stroke();
+    // arma con silueta propia; su brillo crece con cada golpe (la regla de crecimiento se ve)
+    const g = bladeGeometry(f);
+    ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(Math.atan2(g.uy, g.ux));
+    Looks.weapon(ctx, f.def, col, Math.min(34, 4 + f.hits * 3 + (f.lunge > 0 ? 12 : 0)) * S);
+    ctx.restore();
+    const a = Math.atan2(o.y - p.y, o.x - p.x), ex = Math.cos(a) * 5, ey = Math.sin(a) * 5, hurt = f.hp / f.def.hp < 0.3;
+    const eyes = [-1, 1].map((k) => ({ x: ex + Math.cos(a + Math.PI / 2) * 8 * k, y: ey + Math.sin(a + Math.PI / 2) * 8 * k }));
+    const dec = { a, eyes, t: sim.state.step, col };
+    ctx.save(); ctx.translate(p.x, p.y); Looks.deco(ctx, f.def.id, 'back', dec); ctx.restore();
 
     // bola
     const white = flash[side] > 0, pulse = 1 + (flash[side] > 0 ? flash[side] * 0.012 : 0) + (winner ? 0.08 : 0);
@@ -308,16 +309,17 @@
     ctx.beginPath(); ctx.arc(0, 0, R, 0, 6.283); ctx.fillStyle = white ? '#ffffff' : rg; ctx.fill();
     ctx.lineWidth = 3; ctx.strokeStyle = '#0b0d14'; ctx.stroke();
     ctx.restore();
-    // cara: ojos que miran al rival y cejas enfadadas
-    const a = Math.atan2(o.y - p.y, o.x - p.x), ex = Math.cos(a) * 5, ey = Math.sin(a) * 5, hurt = f.hp / f.def.hp < 0.3;
-    for (const k of [-1, 1]) {
-      const cx = p.x + ex + Math.cos(a + Math.PI / 2) * 8 * k, cy = p.y + ey + Math.sin(a + Math.PI / 2) * 8 * k;
+    ctx.save(); ctx.translate(p.x, p.y); Looks.deco(ctx, f.def.id, 'mid', dec); ctx.restore();
+    // cara: ojos que miran al rival
+    for (const e of eyes) {
+      const cx = p.x + e.x, cy = p.y + e.y;
       ctx.beginPath(); ctx.arc(cx, cy, 6, 0, 6.283); ctx.fillStyle = '#fff'; ctx.fill();
       ctx.beginPath(); ctx.arc(cx + Math.cos(a) * 2.2, cy + Math.sin(a) * 2.2, hurt ? 2 : 3.2, 0, 6.283); ctx.fillStyle = hurt ? '#ef476f' : '#0b0d14'; ctx.fill();
     }
+    ctx.save(); ctx.translate(p.x, p.y); Looks.deco(ctx, f.def.id, 'front', dec); ctx.restore();
     if (winner) {                                                 // corona
       ctx.fillStyle = '#ffd166'; ctx.strokeStyle = '#0b0d14'; ctx.lineWidth = 2; ctx.beginPath();
-      const cx = p.x, cy = p.y - R - 4; ctx.moveTo(cx - 16, cy); ctx.lineTo(cx - 18, cy - 18); ctx.lineTo(cx - 8, cy - 9); ctx.lineTo(cx, cy - 22); ctx.lineTo(cx + 8, cy - 9); ctx.lineTo(cx + 18, cy - 18); ctx.lineTo(cx + 16, cy); ctx.closePath(); ctx.fill(); ctx.stroke();
+      const cx = p.x, cy = p.y - R - 16; ctx.moveTo(cx - 16, cy); ctx.lineTo(cx - 18, cy - 18); ctx.lineTo(cx - 8, cy - 9); ctx.lineTo(cx, cy - 22); ctx.lineTo(cx + 8, cy - 9); ctx.lineTo(cx + 18, cy - 18); ctx.lineTo(cx + 16, cy); ctx.closePath(); ctx.fill(); ctx.stroke();
     }
     ctx.restore();
   }
