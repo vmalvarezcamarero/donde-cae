@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Gravle Studio · Battle Maker</title>
+<meta name="description" content="Pick two fighters, find an epic physics battle and export a vertical video for TikTok, Shorts and Reels. Free, in your browser.">
+<link rel="canonical" href="https://gravle.app/studio/app/">
+<meta property="og:title" content="Gravle Studio · Battle Maker">
+<meta property="og:description" content="Pick two fighters. Physics decides the rest. Export a ready-to-post video in seconds.">
+<meta property="og:image" content="https://gravle.app/og.png">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Inter:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="app.css?v=1">
+<script defer src="https://cloud.umami.is/script.js" data-website-id="85313345-61e7-43d0-9200-e1e60b2d9753"></script>
+</head>
+<body>
+<main class="app">
+
+  <!-- 1 · Elegir luchadores -->
+  <section class="screen" id="s-pick" aria-labelledby="h-pick">
+    <header class="top">
+      <a class="logo" href="/studio/">gravle<b>.</b><span>studio</span></a>
+      <div class="steps" aria-label="Step 1 of 3"><i class="on wide"></i><i></i><i></i></div>
+    </header>
+    <div class="intro">
+      <h1 id="h-pick">Pick your fighters</h1>
+      <p>Choose two. Physics decides the rest.</p>
+    </div>
+    <div class="versus" aria-label="Selected fighters">
+      <button type="button" class="slot" id="slot0" data-slot="0"><span class="badge">P1</span><canvas width="340" height="210"></canvas><b></b><small></small></button>
+      <button type="button" class="slot" id="slot1" data-slot="1"><span class="badge">P2</span><canvas width="340" height="210"></canvas><b></b><small></small></button>
+      <div class="vs" aria-hidden="true">VS</div>
+    </div>
+    <div class="row-head">
+      <h2>Roster · <span id="rosterCount"></span></h2>
+      <button type="button" class="text-btn" id="randomBtn">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.2"/><circle cx="15.5" cy="15.5" r="1.2"/><circle cx="15.5" cy="8.5" r="1.2"/><circle cx="8.5" cy="15.5" r="1.2"/></svg>
+        Random
+      </button>
+      <span class="soon-chip" title="Coming next">Create · soon</span>
+    </div>
+    <div class="roster" id="roster"></div>
+    <footer class="cta-bar">
+      <button type="button" class="cta" id="toFight" data-umami-event="app-find">Find an epic fight
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
+      </button>
+    </footer>
+  </section>
+
+  <!-- 2 · Buscar un combate épico -->
+  <section class="screen" id="s-fight" aria-labelledby="h-fight" hidden>
+    <header class="top">
+      <button type="button" class="icon-btn" data-go="pick" aria-label="Back to fighters"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button>
+      <div class="pair-chip" id="pairChip"></div>
+      <div class="steps" aria-label="Step 2 of 3"><i class="on"></i><i class="on wide"></i><i></i></div>
+    </header>
+    <div class="intro">
+      <h1 id="h-fight">What kind of fight?</h1>
+      <p>We simulate hundreds and keep the best.</p>
+    </div>
+    <div class="styles" role="radiogroup" aria-label="Fight style" id="styles">
+      <button type="button" role="radio" data-style="photo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3v18"/><path d="M5 4h11l-2 4 2 4H5"/></svg><b>Photo finish</b><small>Won by a hair</small></button>
+      <button type="button" role="radio" data-style="comeback"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg><b>Comeback</b><small>The winner was losing</small></button>
+      <button type="button" role="radio" data-style="domination"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg><b>Domination</b><small>One-sided K.O.</small></button>
+      <button type="button" role="radio" data-style="surprise"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.2"/><circle cx="15.5" cy="15.5" r="1.2"/><circle cx="12" cy="12" r="1.2"/></svg><b>Surprise me</b><small>Anything goes</small></button>
+    </div>
+    <div class="row-head">
+      <h2 id="bestTitle">Best fights</h2>
+      <button type="button" class="text-btn" id="reroll">Re-roll</button>
+    </div>
+    <div class="progress" id="simProgress" hidden><span></span><em>Simulating fights…</em></div>
+    <div class="results" role="radiogroup" aria-label="Pick a fight" id="results"></div>
+    <footer class="cta-bar">
+      <button type="button" class="cta" id="toCustom" data-umami-event="app-use-fight" disabled>Use this fight
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
+      </button>
+    </footer>
+  </section>
+
+  <!-- 3 · Personalizar -->
+  <section class="screen" id="s-custom" aria-labelledby="h-custom" hidden>
+    <header class="top">
+      <button type="button" class="icon-btn" data-go="fight" aria-label="Back to fights"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button>
+      <div class="title" id="h-custom">Make it yours</div>
+      <div class="steps" aria-label="Step 3 of 3"><i class="on"></i><i class="on"></i><i class="on wide"></i></div>
+    </header>
+    <div class="preview">
+      <div class="phone"><iframe id="previewFrame" title="Video preview" allow="autoplay"></iframe>
+        <button type="button" class="play" id="playBtn" aria-label="Play preview with sound"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l12 7-12 7z" fill="#fff"/></svg></button>
+      </div>
+    </div>
+    <div class="fields">
+      <label>Opening hook<input type="text" id="hookIn" maxlength="60" autocomplete="off"></label>
+      <label>Your handle on the end card<input type="text" id="handleIn" maxlength="30" placeholder="@yourhandle" autocomplete="off"></label>
+    </div>
+    <div class="opts" id="opts">
+      <label class="opt"><span>Captions</span><input type="checkbox" id="optCap" checked><i></i></label>
+      <label class="opt"><span>Hit zoom &amp; shake</span><input type="checkbox" id="optFx" checked><i></i></label>
+      <label class="opt"><span>Slow-mo K.O. <em class="tag gold">EPIC</em></span><input type="checkbox" id="optSlow" checked><i></i></label>
+      <label class="opt off"><span>AI voice-over <em class="tag pink">SOON</em></span><input type="checkbox" disabled><i></i></label>
+      <label class="opt off"><span>Remove watermark <em class="tag pink">SOON</em></span><input type="checkbox" disabled><i></i></label>
+    </div>
+    <footer class="cta-bar">
+      <button type="button" class="cta" id="exportBtn" data-umami-event="app-export-start">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12"/><path d="m6 10 6 6 6-6"/><path d="M5 20h14"/></svg>
+        Export video · 1080×1920
+      </button>
+    </footer>
+    <div class="rendering" id="rendering" hidden role="status" aria-live="polite">
+      <div class="card">
+        <b>Rendering your battle…</b>
+        <div class="bar"><span id="renderBar"></span></div>
+        <small>It records in real time, about 30 seconds. Keep this tab open.</small>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4 · Listo para publicar -->
+  <section class="screen done" id="s-done" aria-labelledby="h-done" hidden>
+    <header class="top end">
+      <button type="button" class="icon-btn" data-go="pick" aria-label="Close"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </header>
+    <div class="result">
+      <div class="thumb"><video id="outVideo" playsinline muted loop autoplay></video><span class="ok" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0b0d14" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg></span></div>
+      <h1 id="h-done">Your battle is ready</h1>
+      <p id="outMeta"></p>
+    </div>
+    <div class="actions">
+      <a class="cta" id="downloadBtn" data-umami-event="app-download">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12"/><path d="m6 10 6 6 6-6"/><path d="M5 20h14"/></svg>
+        Download video
+      </a>
+      <button type="button" class="ghost" id="shareBtn" data-umami-event="app-share" hidden>Share to TikTok, Shorts, Reels…</button>
+    </div>
+    <div class="caption-card">
+      <div><small>Suggested caption</small><p id="captionText"></p></div>
+      <button type="button" class="icon-btn solid" id="copyBtn" aria-label="Copy caption"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a1 1 0 0 1 1-1h10"/></svg></button>
+    </div>
+    <a class="pro-card" href="/studio/?ref=app" data-umami-event="app-waitlist">
+      <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#ffd166" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg>
+      <span><b>Tournaments, voice-over and your own fighters</b><small>Coming soon. Join the waitlist for early access.</small></span>
+    </a>
+    <div class="again"><button type="button" class="text-btn gold" data-go="pick">Make another battle</button></div>
+  </section>
+</main>
+
+<script src="/studio/duel/matter.min.js"></script>
+<script src="/studio/duel/sim.js"></script>
+<script src="/studio/duel/looks.js"></script>
+<script src="app.js?v=1"></script>
+</body>
+</html>

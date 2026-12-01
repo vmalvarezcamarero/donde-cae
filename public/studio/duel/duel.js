@@ -145,10 +145,15 @@
   let parts, rings, conf, trails, tips, freeze, punch, shakeAmt, whiteFlash, combo, caption;
   let speed = 1, recording = null;
   let camX = W / 2, camY = H / 2, camZ = 1;                          // cámara dentro de la arena: se acerca a los luchadores para que se vean grandes en el móvil
-  const CAM_ON = new URLSearchParams(location.search).get('cam') !== '0', CAM_MAX = 1.5, CAM_PAD = 215;
+  const CAM_ON = new URLSearchParams(location.search).get('cam') !== '0' && new URLSearchParams(location.search).get('fx') !== '0', CAM_MAX = 1.5, CAM_PAD = 215;
   let camVW = W / 2, camVH = H / 2;                                   // mitad de lo que se ve ahora de la arena (para mantener los textos dentro)
   let pick = [ORDER[0], ORDER[1]], serie = '';                      // pareja elegida y marcador de la serie
   const EMBED = !!new URLSearchParams(location.search).get('embed');   // modo demo: sin botones, combates en bucle
+  // Modo app (Battle Maker): la página va dentro de un iframe y la controla /studio/app/ con mensajes.
+  const QP = new URLSearchParams(location.search), APP = QP.get('app') === '1';
+  const HOOK = (QP.get('hook') || '').slice(0, 60), HANDLE = (QP.get('handle') || '').slice(0, 30);
+  const SLOWMO = QP.get('slowmo') === '1', FX = QP.get('fx') !== '0', CAPS = QP.get('cap') !== '0';
+  let koStep = Infinity, slowAcc = 0, slowPhase = false, progT = 0;
 
   function validId(id) { return ORDER.includes(id); }
   function fixPair() { if (pick[0] === pick[1]) pick[1] = ORDER[(ORDER.indexOf(pick[0]) + 1) % ORDER.length]; }
@@ -168,11 +173,13 @@
   function rivLoad() { try { return JSON.parse(localStorage.getItem(RIV_KEY)) || {}; } catch (e) { return {}; } }
   function rivSave(all) { try { localStorage.setItem(RIV_KEY, JSON.stringify(all)); } catch (e) {} }
   function rivText() {
+    if (APP) return '';
     const r = rivLoad()[rivKey()]; if (!r) return '';
     const wa = r.w[pick[0]] || 0, wb = r.w[pick[1]] || 0; if (!wa && !wb) return '';
     return CHARACTERS[pick[0]].name + ' ' + wa + ' – ' + wb + ' ' + CHARACTERS[pick[1]].name;
   }
   function rivCount() {
+    if (APP) return;
     if (EMBED) return;
     const all = rivLoad(), k = rivKey(), r = all[k] || { w: {}, seeds: [] }, id = sim.fighters[sim.state.winner].def.id;
     if (!r.seeds.includes(seed)) { r.seeds.push(seed); if (r.seeds.length > 300) r.seeds.shift(); r.w[id] = (r.w[id] || 0) + 1; all[k] = r; rivSave(all); }
@@ -192,6 +199,8 @@
     try { const u = new URL(location.href); u.searchParams.set('seed', seed); u.searchParams.set('a', pick[0]); u.searchParams.set('b', pick[1]); history.replaceState(null, '', u); } catch (e) {}
     caption = { text: sim.fighters[0].def.name + ' vs ' + sim.fighters[1].def.name, color: '#e9ecf5' };
     musicStop(0.03); sfx.riser();
+    koStep = Infinity; slowAcc = 0; slowPhase = false;
+    if (SLOWMO) try { koStep = window.DuelSim.runToEnd(seed, [CHARACTERS[pick[0]], CHARACTERS[pick[1]]]).steps; } catch (e) {}
   }
 
   /* ---------------- efectos ---------------- */
@@ -358,7 +367,7 @@
     });
 
     // arena con sacudida y «golpe de cámara»
-    punch *= 0.86; shakeAmt *= 0.84;
+    punch *= 0.86; shakeAmt *= 0.84; if (!FX) { punch = 0; shakeAmt = 0; }
     const sx = (Math.random() - 0.5) * shakeAmt, sy = (Math.random() - 0.5) * shakeAmt, z = 1 + 0.035 * punch;
     ctx.save(); ctx.translate(AX + (W * SC) / 2 + sx * SC, AY + (H * SC) / 2 + sy * SC); ctx.scale(z * SC, z * SC); ctx.translate(-W / 2, -H / 2);
     const bgGrad = ctx.createRadialGradient(W / 2, H / 2, 40, W / 2, H / 2, H * 0.7); bgGrad.addColorStop(0, '#171b2a'); bgGrad.addColorStop(1, '#0e111b');
@@ -366,7 +375,7 @@
     ctx.save(); roundRect(0, 0, W, H, 18); ctx.clip();
     if (CAM_ON) {                                                    // cámara: encuadra a los dos luchadores (nunca sale de la arena)
       const a = sim.fighters[0].ball.position, b = sim.fighters[1].ball.position;
-      const tz = intro > 0 ? 1 : Math.max(1, Math.min(CAM_MAX, W / (Math.abs(a.x - b.x) + CAM_PAD), H / (Math.abs(a.y - b.y) + CAM_PAD)));
+      const tz = intro > 0 ? 1 : Math.max(1, Math.min(slowPhase ? 2.1 : CAM_MAX, W / (Math.abs(a.x - b.x) + CAM_PAD), H / (Math.abs(a.y - b.y) + CAM_PAD)));
       camZ += (tz - camZ) * (tz < camZ ? 0.2 : 0.06);   // se aleja rápido si se separan, se acerca despacio
       const vw = W / camZ / 2, vh = H / camZ / 2; camVW = vw; camVH = vh;
       camX += (Math.min(W - vw, Math.max(vw, (a.x + b.x) / 2)) - camX) * 0.2; camY += (Math.min(H - vh, Math.max(vh, (a.y + b.y) / 2)) - camY) * 0.2;
@@ -401,9 +410,16 @@
 
     // mensaje del último evento y marca de agua, dentro de la arena (zona segura)
     ctx.save(); ctx.translate(AX, AY); ctx.scale(SC, SC);
-    text(caption.text, W / 2, H - 52, 19, caption.color, 'center', 800, '#0b0d14');
+    if (CAPS) text(caption.text, W / 2, H - 52, 19, caption.color, 'center', 800, '#0b0d14');
     text('gravle.app', W / 2, H - 22, 22, '#ffffff88', 'center', 900, '#0b0d14');
     ctx.restore();
+    if (HOOK && intro <= 0 && !sim.state.done && sim.state.step < 200) {     // gancho del usuario al empezar el combate
+      const k = easeOutBack(sim.state.step / 10), fade = sim.state.step > 170 ? (200 - sim.state.step) / 30 : 1;
+      ctx.save(); ctx.globalAlpha = Math.max(0, fade); ctx.translate(CW / 2, AY + 70); ctx.scale(k, k);
+      ctx.font = '900 40px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif'; const hs = Math.min(40, 40 * 460 / Math.max(1, ctx.measureText(HOOK).width));
+      text(HOOK, 0, 0, hs, '#ffffff', 'center', 900, '#0b0d14'); ctx.restore();
+    }
+    if (slowPhase && !sim.state.done) { ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(0, SAFE.top, CW, 14); ctx.fillRect(0, SAFE.bottom - 14, CW, 14); }
     if (intro > 0) renderIntro();
     if (sim.state.done) { renderEnd(); drawConfetti(); }
     if (guides && !recording) drawGuides();
@@ -505,7 +521,8 @@
     if (serie) text('SERIES · ' + serie, CW / 2, 652, 24, '#ffd166', 'center', 900, '#0b0d14');
     const pulse = 1 + Math.sin(age * 0.15) * 0.03;
     ctx.save(); ctx.translate(CW / 2, 694); ctx.scale(pulse, pulse); text('Who should fight next? Comment below!', 0, 0, 19, '#ffffff', 'center', 800, '#0b0d14'); ctx.restore();
-    text('gravle.app', CW / 2, bot - 14, 20, '#ffffff77', 'center', 900);
+    if (HANDLE) { text(HANDLE, CW / 2, 652, 28, '#ffd166', 'center', 900, '#0b0d14'); text('made with gravle.app', CW / 2, bot - 14, 14, '#ffffff77', 'center', 800); }
+    else text('gravle.app', CW / 2, bot - 14, 20, '#ffffff77', 'center', 900);
     ctx.restore();
     ctx.restore();
   }
@@ -547,10 +564,20 @@
         updateFx(1); continue;
       }
       if (freeze > 0) { freeze--; updateFx(0.15); continue; }       // congelado al golpear: da peso a cada impacto
-      if (!sim.state.done) { for (let k = 0; k < per; k++) { sim.step(); if (sim.state.done) break; } consumeEvents(); updateFx(per); }
-      else { winnerAge++; onWinTick(); updateFx(winnerAge < 40 ? 0.35 : 1); if (recording && winnerAge >= WIN_END) stopRecording(); if (EMBED && winnerAge >= 170) { randomPair(); start(randomSeed()); } }
+      slowPhase = SLOWMO && ((!sim.state.done && sim.state.step >= koStep - 48) || (sim.state.done && winnerAge < 46));
+      if (!sim.state.done && slowPhase) {                            // cámara lenta: un paso de física cada 4 fotogramas
+        slowAcc += 0.25; while (slowAcc >= 1 && !sim.state.done) { sim.step(); slowAcc -= 1; } consumeEvents(); updateFx(0.25);
+      } else if (!sim.state.done) { for (let k = 0; k < per; k++) { sim.step(); if (sim.state.done) break; } consumeEvents(); updateFx(per); }
+      else if (slowPhase && (slowAcc += 0.3) < 1) { updateFx(0.12); }
+      else if (slowPhase) { slowAcc -= 1; winnerAge++; onWinTick(); updateFx(0.12); }
+      else { winnerAge++; onWinTick(); updateFx(winnerAge < 40 ? 0.35 : 1); if (recording && winnerAge >= WIN_END) stopRecording(); if (EMBED && !APP && winnerAge >= 170) { randomPair(); start(randomSeed()); } }
     }
     if (ticks === 0 && acc > 1000) acc = 0;
+    if (APP && recording && now - progT > 250) {
+      progT = now; const ks = isFinite(koStep) ? koStep : 1100;
+      const p = intro > 0 ? 0.1 * (1 - intro / INTRO) : !sim.state.done ? 0.1 + 0.75 * Math.min(1, sim.state.step / ks) : 0.85 + 0.15 * Math.min(1, winnerAge / WIN_END);
+      window.parent.postMessage({ type: 'gravle-progress', p }, location.origin);
+    }
     render();
   }
 
@@ -562,7 +589,7 @@
     return list.find((m) => window.MediaRecorder && MediaRecorder.isTypeSupported(m)) || '';
   }
   function startRecording() {
-    if (!window.MediaRecorder || !canvas.captureStream) { alert('This browser can’t record the canvas. Try Chrome or Edge on desktop.'); return; }
+    if (!window.MediaRecorder || !canvas.captureStream) { if (APP) window.parent.postMessage({ type: 'gravle-error', msg: 'no-recorder' }, location.origin); else alert('This browser can’t record the canvas. Try Chrome or Edge on desktop.'); return; }
     const hasAudio = ensureAudio();                                  // el clic del botón ya cuenta como gesto del usuario
     const tracks = [...canvas.captureStream(60).getVideoTracks()];
     if (hasAudio && recDest) tracks.push(...recDest.stream.getAudioTracks());
@@ -571,8 +598,10 @@
     rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
     rec.onstop = () => {
       const type = rec.mimeType || mime || 'video/webm', ext = /mp4/.test(type) ? 'mp4' : 'webm';
-      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(chunks, { type })); a.download = 'gravle-duel-' + seed + '.' + ext;
-      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      const blob = new Blob(chunks, { type });
+      if (APP && window.parent !== window) window.parent.postMessage({ type: 'gravle-clip', blob, ext, seed }, location.origin);
+      else { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'gravle-duel-' + seed + '.' + ext;
+        document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
       recording = null; $('rec').disabled = false; $('rec').textContent = 'Record clip';
     };
     start(seed);                                                     // repite el combate desde el principio, a velocidad normal
@@ -594,6 +623,12 @@
   $('rand').onclick = () => { if (!recording) { randomPair(); start(randomSeed()); } };
   $('resetSeries').onclick = () => { if (recording) return; const all = rivLoad(); delete all[rivKey()]; rivSave(all); start(seed); };
 
+  if (APP) window.addEventListener('message', (e) => {
+    if (e.origin !== location.origin || !e.data) return;
+    if (e.data.type === 'replay' && !recording) { ensureAudio(); start(seed); }
+    if (e.data.type === 'record' && !recording) startRecording();
+    if (e.data.type === 'mute') { ensureAudio(); setMuted(!!e.data.on); }
+  });
   pairFromUrl(); if (EMBED && !new URLSearchParams(location.search).get('a')) randomPair();
   start(seedFromUrl() ?? randomSeed());
   requestAnimationFrame(frame);
