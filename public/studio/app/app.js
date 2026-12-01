@@ -179,6 +179,7 @@
     $('outVideo').src = state.clip.url;
     $('downloadBtn').href = state.clip.url; $('downloadBtn').download = name;
     $('outMeta').textContent = '~' + mmss(state.chosen.secs + ($('optSlow').checked ? 4 : 0)) + ' · 1080×1920 · ' + ext.toUpperCase();
+    $('outMeta2').textContent = $('outMeta').textContent;
     const cap = ($('hookIn').value.trim() || A.name + ' or ' + B.name + '?') + ' Pick before the K.O. #physics #satisfying #simulation';
     $('captionText').textContent = cap;
     const file = new File([blob], name, { type: blob.type });
