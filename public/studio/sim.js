@@ -10,19 +10,19 @@
   const R = 28;                    // radio de las bolas
   const MAX_STEPS = 60 * 60;       // 60 s: si nadie gana, gana quien tenga más vida
   const HIT_COOLDOWN = 12;         // pasos entre dos golpes del mismo luchador (evita golpes dobles)
-  const TUNE = { steer: 0.06 };    // cuánto se curva cada bola hacia su rival (0 = rebota en línea recta)
+  const TUNE = { steer: 0.06, stall: 45, lungeEvery: 40, lungeLen: 26, lungeSpeed: 1.9, lungeSteer: 0.6, ramp: 0.5 };    // cuánto se curva cada bola hacia su rival (0 = rebota en línea recta)
 
   // Personajes. «grow» y «spinGrow» son la regla de crecimiento: lo que mejora con cada golpe acertado.
   const CHARACTERS = {
     sword: {
       id: 'sword', name: 'Sir Slash', weapon: 'Sword', color: '#4cc9f0',
-      hp: 100, dmg: 8, grow: 2, spin: 0.040, spinGrow: 1, bladeLen: 74, bladeW: 10, speed: 5,
+      hp: 150, dmg: 5, grow: 2, spin: 0.040, spinGrow: 1, bladeLen: 74, bladeW: 10, speed: 5,
       rule: '+2 damage per hit',
     },
     dagger: {
       id: 'dagger', name: 'Pip', weapon: 'Dagger', color: '#f72585',
-      hp: 100, dmg: 8, grow: 3, spin: 0.085, spinGrow: 1.07, bladeLen: 44, bladeW: 8, speed: 6,
-      rule: '+3 damage and spins faster',
+      hp: 150, dmg: 2, grow: 1, spin: 0.085, spinGrow: 1.07, bladeLen: 44, bladeW: 8, speed: 6,
+      rule: '+1 damage and spins faster',
     },
   };
 
@@ -48,7 +48,7 @@
     return {
       idx, def, body, ball, blade,
       hp: def.hp, dmg: def.dmg, spin: def.spin, speed: def.speed,
-      hits: 0, nextHit: 0, totalDamage: 0,
+      hits: 0, nextHit: 0, totalDamage: 0, lunge: 0,
     };
   }
 
@@ -73,7 +73,7 @@
     ];
     Composite.add(engine.world, fighters.map((f) => f.body));
 
-    const state = { seed, step: 0, done: false, winner: null, reason: null, events: [], shake: 0 };
+    const state = { seed, step: 0, done: false, winner: null, reason: null, events: [], shake: 0, lastHit: 0 };
 
     function finish(winner, reason) {
       state.done = true; state.winner = winner; state.reason = reason;
@@ -95,6 +95,7 @@
         const A = fighters[atk], D = fighters[def];
         if (state.step < A.nextHit) continue;
         A.nextHit = state.step + HIT_COOLDOWN;
+        state.lastHit = state.step; fighters[0].lunge = 0; fighters[1].lunge = 0;
         const dealt = A.dmg, removed = Math.min(dealt, D.hp);   // el daño que cuenta no pasa de la vida que quedaba
         D.hp -= removed;
         A.hits++; A.totalDamage += removed;
@@ -108,16 +109,25 @@
 
     function stepOnce() {
       if (state.done) return;
+      const stall = state.step - state.lastHit;                // pasos sin ningún golpe
+      if (stall >= TUNE.stall && (stall - TUNE.stall) % TUNE.lungeEvery === 0) {   // embestida: alguien se lanza a por el rival
+        const who = ((stall - TUNE.stall) / TUNE.lungeEvery) % 2;
+        fighters[who].lunge = TUNE.lungeLen;
+        state.events.push({ step: state.step, type: 'lunge', by: who });
+      }
       for (const f of fighters) Body.setAngularVelocity(f.body, f.spin);
       Engine.update(engine, DT);
+      const ramp = 1 + Math.min(TUNE.ramp, Math.max(0, stall - TUNE.stall) / 400);   // cuanto más rato sin golpes, más rápido
       for (const f of fighters) {                              // velocidad constante: la acción nunca se apaga
         const v = f.body.velocity, s = Math.hypot(v.x, v.y);
         if (s <= 0.01) continue;
         const o = fighters[1 - f.idx].ball.position, p = f.ball.position;
         const dx = o.x - p.x, dy = o.y - p.y, d = Math.hypot(dx, dy) || 1;
-        let nx = v.x / s + (dx / d) * TUNE.steer, ny = v.y / s + (dy / d) * TUNE.steer;
+        const lunging = f.lunge > 0; if (lunging) f.lunge--;
+        const k = lunging ? TUNE.lungeSteer : TUNE.steer, sp = f.speed * ramp * (lunging ? TUNE.lungeSpeed : 1);
+        let nx = v.x / s + (dx / d) * k, ny = v.y / s + (dy / d) * k;
         const n = Math.hypot(nx, ny) || 1;
-        Body.setVelocity(f.body, { x: (nx / n) * f.speed, y: (ny / n) * f.speed });
+        Body.setVelocity(f.body, { x: (nx / n) * sp, y: (ny / n) * sp });
       }
       state.step++;
       if (state.shake > 0) state.shake--;
