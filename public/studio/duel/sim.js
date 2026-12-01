@@ -45,8 +45,18 @@
       hp: 150, dmg: 3, grow: 2, spin: 0.070, spinGrow: 1.04, speedGrow: 1.05, bladeLen: 84, bladeW: 6, speed: 6.4,
       rule: '+1 damage, faster every hit',
     },
+    scythe: {
+      id: 'scythe', name: 'Grim', weapon: 'Scythe', color: '#e2e8f0',
+      hp: 150, dmg: 5, grow: 1, heal: 4, spin: 0.045, spinGrow: 1, speedGrow: 1, bladeLen: 78, bladeW: 18, speed: 5,
+      rule: 'heals 4 HP every hit',
+    },
+    flail: {
+      id: 'flail', name: 'Blaze', weapon: 'Flail', color: '#ff4040',
+      hp: 150, dmg: 6, grow: 1, spin: 0.032, spinGrow: 1.04, speedGrow: 1.06, bladeLen: 62, bladeW: 24, speed: 4.6,
+      rule: 'faster and wilder every hit',
+    },
   };
-  const ORDER = ['sword', 'dagger', 'axe', 'spear', 'hammer', 'rapier'];
+  const ORDER = ['sword', 'dagger', 'axe', 'spear', 'hammer', 'rapier', 'scythe', 'flail'];
 
   // Generador de números con semilla (mulberry32).
   function rng(seed) {
@@ -121,11 +131,12 @@
         const dealt = A.dmg, removed = Math.min(dealt, D.hp);   // el daño que cuenta no pasa de la vida que quedaba
         D.hp -= removed;
         A.hits++; A.totalDamage += removed;
+        const healed = A.def.heal ? Math.min(A.def.heal, A.def.hp - A.hp) : 0; A.hp += healed;   // robo de vida (Grim)
         A.dmg += A.def.grow;                                   // regla de crecimiento
         A.spin = Math.min(0.2, A.spin * A.def.spinGrow);
         A.speed = Math.min(A.def.speed * 1.5, A.speed * (A.def.speedGrow || 1));
         state.shake = 8;
-        state.events.push({ step: state.step, type: 'hit', by: atk, to: def, dmg: dealt, hp: D.hp, nextDmg: A.dmg, x: D.ball.position.x, y: D.ball.position.y });
+        state.events.push({ step: state.step, type: 'hit', by: atk, to: def, dmg: dealt, hp: D.hp, nextDmg: A.dmg, healed, x: D.ball.position.x, y: D.ball.position.y });
         if (D.hp <= 0) { finish(atk, 'ko'); return; }
       }
     });

@@ -220,7 +220,8 @@
         popups.push({ x: A.ball.position.x, y: A.ball.position.y - 48, text: 'DMG +' + A.def.grow, size: 14, color: col, outline: '#0b0d14', age: 0, max: 42, rise: 22 });
         if (combo.who === e.by) combo.n++; else combo = { who: e.by, n: 1 };
         if (combo.n >= 2) popups.push({ x: W / 2, y: H * 0.18, text: 'COMBO ×' + combo.n, size: 30 + combo.n * 4, color: '#ffd166', outline: '#0b0d14', age: 0, max: 50, rise: 14 });
-        caption = { text: A.def.name + ' hits ' + D.def.name + ' for ' + e.dmg + '  ·  damage now ' + e.nextDmg, color: col };
+        if (e.healed > 0) popups.push({ x: A.ball.position.x, y: A.ball.position.y - 70, text: '+' + e.healed + ' HP', size: 20, color: '#06d6a0', outline: '#0b0d14', age: 0, max: 44, rise: 26 });
+        caption = { text: A.def.name + ' hits ' + D.def.name + ' for ' + e.dmg + (e.healed > 0 ? '  ·  heals ' + e.healed : '  ·  damage now ' + e.nextDmg), color: col };
         sfx.hit(A.hits, e.dmg);
       } else if (e.type === 'clash') {
         sparks(e.x, e.y, '#ffd166', 18, 1.3); ring(e.x, e.y, '#ffd166', 46, 14, 3);
