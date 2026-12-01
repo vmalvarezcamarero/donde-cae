@@ -59,12 +59,14 @@
       ctx.beginPath(); ctx.arc(xb + 4, 0, 6.5, -Math.PI / 2, Math.PI / 2); ctx.closePath(); ctx.fillStyle = '#7a5a12'; ctx.fill();
       ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(xb + 15, -9); ctx.lineTo(xb + 15, 9); ctx.stroke();
     },
-    scythe(ctx, xb, x1, hw, col, glow) {                        // guadaña: asta larga y hoja curva que vuelve hacia el mango
-      ctx.beginPath(); ctx.rect(xb, -2.6, x1 - xb - 2, 5.2); paint(ctx, '#3b2a20', 1.4);
+    scythe(ctx, xb, x1, hw, col, glow) {                        // guadaña: asta larga y hoja curva en la punta que apunta hacia delante
+      ctx.beginPath(); ctx.rect(xb, -2.6, x1 - xb - 4, 5.2); paint(ctx, '#3b2a20', 1.4);
       ctx.fillStyle = col; for (const x of [xb + 8, xb + 14]) ctx.fillRect(x, -2.6, 2.5, 5.2);
-      ctx.beginPath(); ctx.moveTo(x1 - 4, -2); ctx.quadraticCurveTo(x1 + 6, -hw - 10, x1 - 26, -hw - 14);
-      ctx.quadraticCurveTo(x1 - 44, -hw - 13, x1 - 52, -hw - 4); ctx.quadraticCurveTo(x1 - 30, -hw - 6, x1 - 14, -3); ctx.closePath(); steel(ctx, glow, col);
-      ctx.beginPath(); ctx.arc(x1 - 3, 0, 4, 0, 6.283); paint(ctx, '#8f9db5', 1.2);
+      ctx.beginPath(); ctx.moveTo(x1 - 14, -1);
+      ctx.quadraticCurveTo(x1 - 16, -hw - 22, x1 + 14, -hw - 20);            // lomo de la hoja
+      ctx.quadraticCurveTo(x1 - 4, -hw - 10, x1 - 3, -1);                    // filo, abierto hacia delante
+      ctx.closePath(); steel(ctx, glow, col);
+      ctx.beginPath(); ctx.rect(x1 - 16, -4, 14, 8); paint(ctx, '#8f9db5', 1.2);
     },
     flail(ctx, xb, x1, hw, col, glow) {                          // lucero del alba: mango corto, cadena y bola con pinchos
       wood(ctx, xb, -3, 16, 6); ctx.beginPath(); ctx.rect(xb + 15, -4.5, 4, 9); paint(ctx, col, 1.2);

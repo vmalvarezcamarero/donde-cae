@@ -12,7 +12,7 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Inter:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="app.css?v=3">
+<link rel="stylesheet" href="app.css?v=4">
 <script defer src="https://cloud.umami.is/script.js" data-website-id="85313345-61e7-43d0-9200-e1e60b2d9753"></script>
 </head>
 <body>
@@ -26,7 +26,16 @@
     </header>
     <div class="intro">
       <h1 id="h-pick">Pick your fighters</h1>
-      <p>Choose two. Physics decides the rest.</p>
+      <p id="pickSub">Choose two. Physics decides the rest.</p>
+    </div>
+    <div class="modes" role="tablist" aria-label="What to make">
+      <button type="button" role="tab" data-mode="battle" aria-selected="true">Battle</button>
+      <button type="button" role="tab" data-mode="cup" aria-selected="false">Tournament</button>
+      <button type="button" role="tab" data-mode="league" aria-selected="false">League</button>
+    </div>
+    <div class="lineup" id="lineup" hidden>
+      <p id="lineupHint"></p>
+      <ol id="lineupList"></ol>
     </div>
     <div class="versus" aria-label="Selected fighters">
       <button type="button" class="slot" id="slot0" data-slot="0"><span class="badge">P1</span><canvas width="340" height="210"></canvas><b></b><small></small></button>
@@ -82,7 +91,7 @@
   <!-- 3 · Personalizar -->
   <section class="screen" id="s-custom" aria-labelledby="h-custom" hidden>
     <header class="top">
-      <button type="button" class="icon-btn" data-go="fight" aria-label="Back to fights"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button>
+      <button type="button" class="icon-btn" id="customBack" aria-label="Back"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button>
       <div class="title" id="h-custom">Make it yours</div>
       <div class="steps" aria-label="Step 3 of 3"><i class="on"></i><i class="on"></i><i class="on wide"></i></div>
     </header>
@@ -143,13 +152,42 @@
       <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#ffd166" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg>
       <span><b>Tournaments, voice-over and your own fighters</b><small>Coming soon. Join the waitlist for early access.</small></span>
     </a>
-    <div class="again"><button type="button" class="text-btn gold" data-go="pick">Make another battle</button></div>
+    <div class="again"><button type="button" class="text-btn gold" id="againBtn">Make another battle</button></div>
+  </section>
+  <!-- Torneo y liga -->
+  <section class="screen" id="s-event" aria-labelledby="h-event" hidden>
+    <header class="top">
+      <button type="button" class="icon-btn" data-go="pick" aria-label="Back to fighters"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button>
+      <div class="title" id="eventKind"></div>
+      <span style="width:44px"></span>
+    </header>
+    <div class="intro">
+      <label class="name-edit"><span class="sr">Name</span><input type="text" id="eventName" maxlength="28" autocomplete="off"></label>
+      <h1 id="h-event" class="sr"></h1>
+      <p id="eventSub"></p>
+    </div>
+    <div class="event-run">
+      <button type="button" class="ghost gold" id="simEvent" data-umami-event="app-event-sim">Simulate every fight</button>
+      <div class="progress" id="eventProgress" hidden><span></span><em></em></div>
+    </div>
+    <div class="champion" id="champion" hidden><canvas width="240" height="150"></canvas><span><small>Champion</small><b></b><em></em></span></div>
+    <div class="bracket" id="bracket"></div>
+    <div id="league" hidden>
+      <div class="table-wrap"><table class="standings"><thead><tr><th>#</th><th>Fighter</th><th>W</th><th>L</th><th>Pts</th><th title="HP difference">±HP</th></tr></thead><tbody id="standings"></tbody></table></div>
+      <div id="matchdays"></div>
+    </div>
+    <footer class="cta-bar">
+      <button type="button" class="cta" id="eventImg" data-umami-event="app-event-image" disabled>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12"/><path d="m6 10 6 6 6-6"/><path d="M5 20h14"/></svg>
+        <span id="eventImgLabel">Download bracket image</span>
+      </button>
+    </footer>
   </section>
 </main>
 
 <script src="/studio/duel/matter.min.js"></script>
 <script src="/studio/duel/sim.js"></script>
 <script src="/studio/duel/looks.js"></script>
-<script src="app.js?v=3"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>
