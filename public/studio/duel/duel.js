@@ -16,7 +16,7 @@
   const AX = (CW - W * SC) / 2, AY = ARENA_Y + ((SAFE.bottom - ARENA_Y) - H * SC) / 2;
   let guides = false;
   const FPS_STEP = 1000 / 60;
-  const INTRO = 50, WIN_OVERLAY = 70, WIN_END = 290;   // fotogramas: presentación, aparece el ganador, fin del clip
+  const INTRO = 64, WIN_OVERLAY = 70, WIN_END = 300;   // fotogramas: presentación, aparece el ganador, fin del clip
   const $ = (id) => document.getElementById(id);
   const rnd = (a, b) => a + Math.random() * (b - a);   // solo para efectos visuales: el combate (sim.js) no usa azar del navegador
 
@@ -71,6 +71,11 @@
       osc('triangle', 1760, 1700, t, 0.3, 0.13); osc('triangle', 2637, 2600, t, 0.22, 0.09); osc('square', 3520, 3000, t, 0.06, 0.04);
       noise(t, 0.1, 0.3, 'highpass', 4500);
     },
+    slam(power) {                       // golpe seco al entrar cada luchador en la presentación
+      if (!audio) return; const t = audio.currentTime;
+      osc('sine', 150, 38, t, 0.22, 0.8 * power); noise(t, 0.09, 0.4 * power, 'lowpass', 2800, 300);
+    },
+    pop(i) { if (audio) osc('triangle', 520 + i * 170, 0, audio.currentTime, 0.14, 0.16); },
     lunge() { if (audio) noise(audio.currentTime, 0.4, 0.32, 'bandpass', 300, 2600, 2.5, null, 0.14); },
     riser() {                          // subida de tensión antes del «FIGHT!»
       if (!audio) return; const t = audio.currentTime;
@@ -381,48 +386,111 @@
     ctx.save(); ctx.translate(AX, AY); ctx.scale(SC, SC);
     text(caption.text, W / 2, H - 52, 17, caption.color, 'center', 800, '#0b0d14');
     text('gravle.app', W / 2, H - 22, 22, '#ffffff88', 'center', 900, '#0b0d14');
-    if (intro > 0) renderIntro();
-    if (sim.state.done) renderEnd();
     ctx.restore();
-    if (sim.state.done) drawConfetti();
+    if (intro > 0) renderIntro();
+    if (sim.state.done) { renderEnd(); drawConfetti(); }
     if (guides && !recording) drawGuides();
     if (whiteFlash > 0.01) { ctx.fillStyle = 'rgba(255,255,255,' + whiteFlash + ')'; ctx.fillRect(0, 0, CW, CH); whiteFlash *= 0.8; }
   }
 
+  /* ---------------- presentación y pantalla de victoria (a pantalla completa, dentro de la zona segura) ---------------- */
+  const clamp01 = (v) => Math.min(1, Math.max(0, v));
+  const easeOutCubic = (v) => 1 - Math.pow(1 - clamp01(v), 3);
+  function pill(x, y, w, h, fill) { ctx.fillStyle = fill; roundRect(x - w / 2, y - h / 2, w, h, h / 2); ctx.fill(); }
+  function portraitFit(def, maxW, maxS) {                         // tamaño y posición para que bola + arma quepan centradas
+    const len = def.bladeLen - 6, s = Math.min(maxS, maxW / (2 * R + len));
+    return { s, off: (len / 2) * s };
+  }
+
   function renderIntro() {
-    const t = (INTRO - intro) * 1.8, f0 = sim.fighters[0].def, f1 = sim.fighters[1].def;
-    ctx.fillStyle = 'rgba(11,13,20,' + (intro > 25 ? 0.82 : 0.82 * intro / 25) + ')'; ctx.fillRect(0, 0, W, H);
-    const a = Math.min(1, t / 14), b = Math.min(1, Math.max(0, (t - 14) / 14)), c = Math.min(1, Math.max(0, (t - 26) / 14));
-    ctx.save(); ctx.translate(-(1 - a) * 300, 0); text(f0.name, W / 2, 240, 50, f0.color, 'center', 900, '#0b0d14'); text(f0.weapon + ' · ' + f0.rule, W / 2, 280, 15, '#c8cfe3', 'center', 700); ctx.restore();
-    ctx.save(); ctx.translate(W / 2, 340); ctx.scale(easeOutBack(b), easeOutBack(b)); text('VS', 0, 0, 30, '#ffd166', 'center', 900, '#0b0d14'); ctx.restore();
-    ctx.save(); ctx.translate((1 - c) * 300, 0); text(f1.name, W / 2, 410, 50, f1.color, 'center', 900, '#0b0d14'); text(f1.weapon + ' · ' + f1.rule, W / 2, 450, 15, '#c8cfe3', 'center', 700); ctx.restore();
-    if (serie) text('Series · ' + serie, W / 2, 486, 14, '#ffd166', 'center', 800, '#0b0d14');
-    if (intro < 24) { const k = easeOutBack((24 - intro) / 6); ctx.save(); ctx.translate(W / 2, 560); ctx.rotate(-0.06); ctx.scale(k, k); text('FIGHT!', 0, 0, 78, '#ffd166', 'center', 900, '#0b0d14'); ctx.restore(); }
-    if (!audio && t > 10) text('🔊 tap the screen for sound', W / 2, H - 24, 13, '#8b93ad', 'center', 700);
+    const t = INTRO - intro, A = sim.fighters[0].def, B = sim.fighters[1].def, top = SAFE.top, bot = SAFE.bottom;
+    const fade = intro < 10 ? intro / 10 : 1;
+    const pa = easeOutCubic(t / 10), pb = easeOutCubic((t - 8) / 10);
+    const shake = t >= 24 && t < 32 ? (Math.random() - 0.5) * 8 * (1 - (t - 24) / 8) : 0;
+    ctx.save(); ctx.globalAlpha = fade; ctx.translate(shake, shake * 0.6);
+    ctx.beginPath(); ctx.rect(0, top, CW, bot - top); ctx.clip();
+    ctx.fillStyle = 'rgba(11,13,20,0.94)'; ctx.fillRect(0, top, CW, bot - top);
+
+    // luchador A (arriba a la izquierda)
+    ctx.save(); ctx.translate(-(1 - pa) * CW * 1.1, 0);
+    let g = ctx.createLinearGradient(0, top, 0, 430); g.addColorStop(0, A.color + '55'); g.addColorStop(1, A.color + '0d');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(0, top); ctx.lineTo(CW + 40, top); ctx.lineTo(CW + 40, 350); ctx.lineTo(0, 430); ctx.closePath(); ctx.fill();
+    text(A.name.toUpperCase(), 34, top + 50, 46, A.color, 'left', 900, '#0b0d14');
+    pill(34 + 38, top + 86, 76, 24, '#ffd166'); text(A.weapon.toUpperCase(), 34 + 38, top + 86.5, 14, '#0b0d14', 'center', 900);
+    text(A.rule, 34, top + 118, 18, '#ffffff', 'left', 800, '#0b0d14');
+    text('HP ' + A.hp + '  ·  DMG ' + A.dmg, 34, top + 142, 14, '#aab2cc', 'left', 700);
+    const fa = portraitFit(A, 230, 2.3);
+    ctx.save(); ctx.translate(CW - 150 - fa.off, 300 + Math.sin(t * 0.3) * 3); ctx.scale(fa.s, fa.s); Looks.portrait(ctx, A, t); ctx.restore();
+    ctx.restore();
+
+    // luchador B (abajo a la derecha, mirando a la izquierda)
+    ctx.save(); ctx.translate((1 - pb) * CW * 1.1, 0);
+    g = ctx.createLinearGradient(0, bot, 0, 366); g.addColorStop(0, B.color + '55'); g.addColorStop(1, B.color + '0d');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(-40, 446); ctx.lineTo(CW, 366); ctx.lineTo(CW, bot); ctx.lineTo(-40, bot); ctx.closePath(); ctx.fill();
+    text(B.name.toUpperCase(), CW - 34, bot - 118, 46, B.color, 'right', 900, '#0b0d14');
+    pill(CW - 34 - 38, bot - 82, 76, 24, '#ffd166'); text(B.weapon.toUpperCase(), CW - 34 - 38, bot - 81.5, 14, '#0b0d14', 'center', 900);
+    text(B.rule, CW - 34, bot - 50, 18, '#ffffff', 'right', 800, '#0b0d14');
+    text('HP ' + B.hp + '  ·  DMG ' + B.dmg, CW - 34, bot - 26, 14, '#aab2cc', 'right', 700);
+    const fb = portraitFit(B, 230, 2.3);
+    ctx.save(); ctx.translate(150 + fb.off, 540 + Math.sin(t * 0.3 + 2) * 3); ctx.scale(-fb.s, fb.s); Looks.portrait(ctx, B, t); ctx.restore();
+    ctx.restore();
+
+    if (serie) { pill(CW / 2, top + 16, 330, 26, 'rgba(255,209,102,0.16)'); text('SERIES · ' + serie, CW / 2, top + 16.5, 15, '#ffd166', 'center', 800); }
+
+    // VS y FIGHT!
+    if (t >= 22 && t < 40) { const k = easeOutBack((t - 22) / 8); ctx.save(); ctx.translate(CW / 2, 400); ctx.rotate(-0.08); ctx.scale(k, k); text('VS', 0, 0, 96, '#ffd166', 'center', 900, '#0b0d14'); ctx.restore(); }
+    if (t >= 40) { const k = easeOutBack((t - 40) / 6), j = t < 46 ? (Math.random() - 0.5) * 6 : 0; ctx.save(); ctx.translate(CW / 2 + j, 400 + j); ctx.rotate(-0.06); ctx.scale(k, k); text('FIGHT!', 0, 0, 108, '#ffd166', 'center', 900, '#0b0d14'); ctx.restore(); }
+    if (!audio && t > 14) text('tap the screen for sound', CW / 2, bot - 6, 12, '#8b93ad', 'center', 700);
+    ctx.restore();
   }
 
   function renderEnd() {
-    const age = winnerAge, w = sim.fighters[sim.state.winner], l = sim.fighters[1 - sim.state.winner];
-    const ko = sim.state.reason === 'ko';
-    if (age < WIN_OVERLAY) {                                          // «K.O.!» enorme
+    const age = winnerAge, w = sim.fighters[sim.state.winner], l = sim.fighters[1 - sim.state.winner], d = w.def;
+    const ko = sim.state.reason === 'ko', top = SAFE.top, bot = SAFE.bottom;
+    if (age < WIN_OVERLAY) {                                          // «K.O.!» enorme sobre la arena
       const k = easeOutBack(age / 9), fade = age > 52 ? 1 - (age - 52) / 18 : 1;
-      ctx.globalAlpha = Math.max(0, fade); ctx.save(); ctx.translate(W / 2, H / 2); ctx.rotate(-0.08); ctx.scale(k, k);
+      ctx.globalAlpha = Math.max(0, fade); ctx.save(); ctx.translate(CW / 2, AY + (H * SC) / 2); ctx.rotate(-0.08); ctx.scale(k, k);
       text(ko ? 'K.O.!' : 'TIME!', 0, 0, ko ? 150 : 110, '#ffd166', 'center', 900, '#0b0d14'); ctx.restore(); ctx.globalAlpha = 1;
     }
-    const a = Math.min(1, Math.max(0, (age - 50) / 20));
-    if (a > 0) {
-      ctx.fillStyle = 'rgba(11,13,20,' + 0.84 * a + ')'; ctx.fillRect(0, 0, W, H);
-      const k = easeOutBack((age - 55) / 16);
-      ctx.save(); ctx.translate(W / 2, 270); ctx.scale(Math.max(0.01, k), Math.max(0.01, k)); ctx.globalAlpha = a;
-      text('WINNER', 0, -80, 22, '#8b93ad', 'center', 800);
-      text(w.def.name.toUpperCase(), 0, -20, 58, w.def.color, 'center', 900, '#0b0d14');
-      text(ko ? 'by knockout' : 'on points (time ran out)', 0, 34, 16, '#e9ecf5', 'center', 700);
-      text(w.def.name + ': ' + w.hits + ' hits · ' + w.totalDamage + ' damage · ' + Math.ceil(w.hp) + ' HP left', 0, 92, 14, '#e9ecf5', 'center', 600);
-      text(l.def.name + ': ' + l.hits + ' hits · ' + l.totalDamage + ' damage', 0, 117, 14, '#8b93ad', 'center', 600);
-      text('Fight ' + Math.round(sim.state.step / 60) + ' s · same seed replays it exactly', 0, 157, 12, '#8b93ad', 'center', 600);
-      if (serie) text('Series · ' + serie, 0, 186, 15, '#ffd166', 'center', 800);
+    const a = clamp01((age - 50) / 16);
+    if (a <= 0) return;
+    ctx.save(); ctx.beginPath(); ctx.rect(0, top, CW, bot - top); ctx.clip();
+    ctx.fillStyle = 'rgba(11,13,20,' + 0.93 * a + ')'; ctx.fillRect(0, top, CW, bot - top);
+    // rayos giratorios y resplandor detrás del ganador
+    ctx.save(); ctx.translate(CW / 2, 300); ctx.rotate(age * 0.008); ctx.fillStyle = d.color; ctx.globalAlpha = 0.16 * a;
+    for (let i = 0; i < 16; i++) { ctx.rotate((Math.PI * 2) / 16); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(760, -34); ctx.lineTo(760, 34); ctx.closePath(); ctx.fill(); }
+    ctx.restore(); ctx.globalAlpha = 1;
+    const gl = ctx.createRadialGradient(CW / 2, 300, 10, CW / 2, 300, 250); gl.addColorStop(0, d.color + '66'); gl.addColorStop(1, d.color + '00'); ctx.fillStyle = gl; ctx.fillRect(0, top, CW, bot - top);
+
+    const k = easeOutBack((age - 54) / 14), kk = Math.max(0.001, k);
+    // cinta «WINNER!»
+    ctx.save(); ctx.translate(CW / 2, top + 26); ctx.scale(kk, kk); pill(0, 0, 200, 40, '#ffd166'); text('WINNER!', 0, 1, 30, '#0b0d14', 'center', 900); ctx.restore();
+    // retrato enorme con corona y salto
+    const fw = portraitFit(d, 420, 2.4), bounce = -Math.abs(Math.sin(age * 0.11)) * 12;
+    ctx.save(); ctx.translate(CW / 2 - fw.off, 322 + bounce); ctx.scale(fw.s * kk, fw.s * kk); Looks.portrait(ctx, d, age, true); ctx.restore();
+    // nombre y cómo ganó
+    ctx.save(); ctx.translate(CW / 2, 446); ctx.scale(kk, kk);
+    text(d.name.toUpperCase(), 0, 0, 62, d.color, 'center', 900, '#0b0d14');
+    text(ko ? 'by knockout' : 'on points (time ran out)', 0, 38, 20, '#ffffff', 'center', 800, '#0b0d14'); ctx.restore();
+    // tres cifras que suben contando
+    const chips = [['HITS', w.hits], ['DAMAGE', w.totalDamage], ['HP LEFT', Math.ceil(w.hp)]];
+    chips.forEach((c, i) => {
+      const t0 = 62 + i * 8, ck = Math.max(0.001, easeOutBack((age - t0) / 10)), cx = CW / 2 + (i - 1) * 150, cy = 552;
+      if (age < t0) return;
+      ctx.save(); ctx.translate(cx, cy); ctx.scale(ck, ck);
+      ctx.fillStyle = 'rgba(255,255,255,0.08)'; roundRect(-68, -38, 136, 76, 14); ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = d.color; ctx.stroke();
+      text(c[0], 0, -22, 13, '#aab2cc', 'center', 800);
+      text(String(Math.round(c[1] * easeOutCubic((age - t0) / 26))), 0, 8, 40, '#ffffff', 'center', 900, '#0b0d14');
       ctx.restore();
-    }
+    });
+    ctx.save(); ctx.globalAlpha = clamp01((age - 90) / 12);
+    text(l.def.name + ' · ' + l.hits + ' hits · ' + l.totalDamage + ' damage', CW / 2, 612, 16, '#aab2cc', 'center', 700);
+    if (serie) text('SERIES · ' + serie, CW / 2, 652, 24, '#ffd166', 'center', 900, '#0b0d14');
+    const pulse = 1 + Math.sin(age * 0.15) * 0.03;
+    ctx.save(); ctx.translate(CW / 2, 694); ctx.scale(pulse, pulse); text('Who should fight next? Comment below!', 0, 0, 19, '#ffffff', 'center', 800, '#0b0d14'); ctx.restore();
+    text('gravle.app', CW / 2, bot - 14, 20, '#ffffff77', 'center', 900);
+    ctx.restore();
+    ctx.restore();
   }
   function drawConfetti() {
     for (const c of conf) { ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.rot); ctx.fillStyle = c.color; ctx.fillRect(-c.w / 2, -c.h / 2, c.w, c.h); ctx.restore(); }
@@ -445,6 +513,7 @@
       whiteFlash = 0.6; punch = 1.6; shakeAmt = 22; musicStop(0.25);
       if (sim.state.reason === 'ko') { sparks(p.x, p.y, col, 70, 2.2); ring(p.x, p.y, '#ffffff', 220, 30, 8); ring(p.x, p.y, col, 150, 26, 6); }
     }
+    if (winnerAge === 62 || winnerAge === 70 || winnerAge === 78) sfx.pop((winnerAge - 62) / 8);
     if (winnerAge === WIN_OVERLAY - 10) { sfx.fanfare(); confetti(sim.fighters[sim.state.winner].def.color); }
   }
   function frame(now) {
@@ -456,7 +525,8 @@
     while (acc >= FPS_STEP && ticks < 8) {
       acc -= FPS_STEP; ticks++;
       if (intro > 0) {
-        intro--; if (intro === 24) { sfx.stinger(); musicStart(); whiteFlash = 0.25; punch = 0.8; }
+        intro--; { const t = INTRO - intro; if (t === 8 || t === 17) sfx.slam(0.7); if (t === 24) { sfx.slam(1); whiteFlash = 0.3; } if (t === 14 || t === 22) shakeAmt = 6; }
+        if (intro === 24) { sfx.stinger(); musicStart(); whiteFlash = 0.25; punch = 0.8; }
         updateFx(1); continue;
       }
       if (freeze > 0) { freeze--; updateFx(0.15); continue; }       // congelado al golpear: da peso a cada impacto
