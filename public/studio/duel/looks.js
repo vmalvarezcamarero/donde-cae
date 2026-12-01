@@ -141,7 +141,7 @@
   function deco(ctx, id, stage, o) { const l = LOOKS[id]; if (l && l[stage]) { ctx.save(); l[stage](ctx, o); ctx.restore(); } }
 
   /* ---------- retrato (para pruebas y para enseñar al personaje en grande) ---------- */
-  function portrait(ctx, def, t) {
+  function portrait(ctx, def, t, crown) {
     const col = def.color, a = 0, eyes = [-1, 1].map((k) => ({ x: 5 + Math.cos(Math.PI / 2) * 8 * k, y: Math.sin(Math.PI / 2) * 8 * k }));
     const o = { a, eyes, t: t || 0, col };
     ctx.save(); weapon(ctx, def, col, 6); ctx.restore();
@@ -154,6 +154,10 @@
       ctx.beginPath(); ctx.arc(e.x + 2.2, e.y, 3.2, 0, 6.283); ctx.fillStyle = DARK; ctx.fill();
     }
     deco(ctx, def.id, 'front', o);
+    if (crown) {
+      ctx.fillStyle = '#ffd166'; ctx.strokeStyle = DARK; ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.beginPath();
+      const cy = -R - 16; ctx.moveTo(-16, cy); ctx.lineTo(-18, cy - 18); ctx.lineTo(-8, cy - 9); ctx.lineTo(0, cy - 22); ctx.lineTo(8, cy - 9); ctx.lineTo(18, cy - 18); ctx.lineTo(16, cy); ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
   }
 
   root.DuelLooks = { weapon, deco, portrait };
