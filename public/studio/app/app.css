@@ -113,6 +113,7 @@ button { font: inherit; color: inherit; }
 .bar span { display: block; height: 100%; width: 0; background: var(--gold); transition: width .25s; }
 
 /* listo */
+.done-head { display: none; }
 .done { background: radial-gradient(90% 40% at 50% 14%, #2a2410 0%, var(--bg) 70%); padding-bottom: 24px; }
 .result { display: flex; flex-direction: column; align-items: center; padding: 0 20px; text-align: center; }
 .thumb { position: relative; width: 132px; height: 234px; margin-bottom: 22px; }
@@ -131,3 +132,62 @@ button { font: inherit; color: inherit; }
 .again { text-align: center; padding-top: 8px; }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* ---------- Ordenador: más ancho, dos columnas y vista previa grande (el móvil no cambia) ---------- */
+@media (min-width: 900px) {
+  .app { max-width: 1080px; padding: 0 32px; }
+  .screen { padding-bottom: 32px; }
+  .top { padding: 20px 0 8px; }
+  .intro { padding: 8px 0 0; }
+  .intro h1, .result h1 { font-size: 40px; }
+  .intro p { font-size: 16px; }
+  .row-head { padding: 24px 0 10px; }
+  .cta-bar { position: static; transform: none; width: auto; max-width: none; padding: 24px 0 0; background: none; display: flex; justify-content: flex-end; }
+  .cta-bar .cta { max-width: 380px; }
+
+  /* 1 · elegir */
+  .versus { padding: 20px 0 0; gap: 16px; }
+  .slot { height: 300px; }
+  .slot canvas { width: 300px; height: 185px; }
+  .slot b { font-size: 34px; }
+  .slot small { font-size: 14px; min-height: 0; }
+  .vs { top: 140px; width: 72px; height: 72px; font-size: 26px; }
+  .roster { grid-template-columns: repeat(8, 1fr); padding: 0; gap: 10px; }
+  .tile canvas { width: 96px; height: 58px; }
+  .tile { min-height: 108px; }
+
+  /* 2 · combate */
+  .styles { grid-template-columns: repeat(4, 1fr); padding: 20px 0 0; gap: 12px; }
+  .styles button { padding: 16px; }
+  .progress { margin: 0 0 10px; }
+  .results { display: grid; grid-template-columns: repeat(3, 1fr); padding: 0; gap: 12px; }
+  .fight { flex-direction: column; align-items: flex-start; padding: 14px; position: relative; }
+  .fight canvas { width: 100%; height: 120px; }
+  .fight .dot { position: absolute; top: 14px; right: 14px; }
+
+  /* 3 · personalizar: vista previa a la izquierda, ajustes a la derecha */
+  #s-custom { display: grid; grid-template-columns: 420px 1fr; column-gap: 48px; align-content: start;
+    grid-template-areas: "top top" "preview fields" "preview opts" "preview cta" "preview ."; }
+  #s-custom > .top { grid-area: top; }
+  #s-custom > .preview { grid-area: preview; padding: 12px 0 0; }
+  #s-custom > .fields { grid-area: fields; padding: 12px 0 0; }
+  #s-custom > .opts { grid-area: opts; margin: 16px 0 0; }
+  #s-custom > .cta-bar { grid-area: cta; }
+  .phone { width: 360px; height: 640px; border-radius: 28px; }
+  .play { width: 72px; height: 72px; }
+
+  /* 4 · listo: vídeo a la izquierda, acciones a la derecha */
+  .done { display: grid; grid-template-columns: 420px 1fr; column-gap: 48px; align-content: start; background: radial-gradient(60% 50% at 25% 30%, #2a2410 0%, var(--bg) 70%);
+    grid-template-areas: "top top" "result head" "result actions" "result caption" "result pro" "result again" "result ."; }
+  .done > .top { grid-area: top; }
+  .done > .result { grid-area: result; }
+  .done > .actions { grid-area: actions; padding: 16px 0 0; }
+  .done > .caption-card { grid-area: caption; margin: 14px 0 0; }
+  .done > .pro-card { grid-area: pro; margin: 12px 0 0; }
+  .done > .again { grid-area: again; text-align: left; }
+  .thumb { width: 324px; height: 576px; }
+  .done > .result h1, .done > .result p { display: none; }
+  .done-head { grid-area: head; display: block !important; padding-top: 8px; }
+  .done-head h1 { margin: 0; font-family: var(--display); font-weight: 800; font-size: 40px; letter-spacing: -0.02em; }
+  .done-head p { margin: 6px 0 0; color: var(--muted); }
+}
