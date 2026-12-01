@@ -8,10 +8,11 @@
   const CW = 540, CH = 960;
   // Zona segura de TikTok (en el lienzo de 540×960): arriba lo tapan las pestañas «Following / For You» (~112),
   // abajo la descripción, la música y la barra (~215), y a la derecha los botones de me gusta/comentarios (~90, desde y≈395).
-  const SAFE = { top: 112, bottom: CH - 215, left: 30, right: CW - 90 };
+  const SAFE = { top: 112, bottom: CH - 215, left: 30, right: CW - 30 };       // márgenes simétricos: todo va centrado en la pantalla
+  const BTN_X = 437;                                                          // los botones de la derecha empiezan hacia x≈437 (desde y≈395)
   const PANEL_H = 78, ARENA_Y = SAFE.top + PANEL_H + 6;                       // la cabecera va justo bajo la zona tapada
-  const SC = (SAFE.bottom - ARENA_Y) / H;                                    // la arena (540×720 de simulación) se dibuja escalada
-  const AX = (SAFE.left + SAFE.right) / 2 - (W * SC) / 2, AY = ARENA_Y;
+  const SC = Math.min((SAFE.bottom - ARENA_Y) / H, 380 / W);                  // arena de 540×720 escalada; máx. 380 de ancho para no rozar los botones
+  const AX = (CW - W * SC) / 2, AY = ARENA_Y + ((SAFE.bottom - ARENA_Y) - H * SC) / 2;
   let guides = false;
   const FPS_STEP = 1000 / 60;
   const INTRO = 100, WIN_OVERLAY = 70, WIN_END = 290;   // fotogramas: presentación, aparece el ganador, fin del clip
@@ -303,7 +304,7 @@
     const minPct = Math.min(...sim.fighters.map((f) => f.hp / f.def.hp));
     intensity = 1 - minPct;
     sim.fighters.forEach((f, i) => { shownHp[i] += (f.hp - shownHp[i]) * 0.2; if (flash[i] > 0) flash[i]--; drawPanel(f, i); });
-    text('VS', (SAFE.left + SAFE.right) / 2, SAFE.top + 50, 14, '#8b93ad', 'center');
+    text('VS', CW / 2, SAFE.top + 50, 14, '#8b93ad', 'center');
 
     // trazas de movimiento
     if (intro <= 0 && !sim.state.done) sim.fighters.forEach((f, i) => {
@@ -392,7 +393,7 @@
   }
   function drawGuides() {                                       // guía de TikTok: lo que queda tapado por su interfaz
     ctx.fillStyle = 'rgba(239,71,111,0.28)';
-    ctx.fillRect(0, 0, CW, SAFE.top); ctx.fillRect(0, SAFE.bottom, CW, CH - SAFE.bottom); ctx.fillRect(SAFE.right, 395, CW - SAFE.right, SAFE.bottom - 395);
+    ctx.fillRect(0, 0, CW, SAFE.top); ctx.fillRect(0, SAFE.bottom, CW, CH - SAFE.bottom); ctx.fillRect(BTN_X, 395, CW - BTN_X, SAFE.bottom - 395);
     ctx.strokeStyle = '#ef476f'; ctx.setLineDash([6, 5]); ctx.lineWidth = 1.5; ctx.strokeRect(SAFE.left, SAFE.top, SAFE.right - SAFE.left, SAFE.bottom - SAFE.top); ctx.setLineDash([]);
     text('TikTok: tabs / status', CW / 2, SAFE.top / 2, 12, '#fff', 'center', 700); text('TikTok: caption, music, nav bar', CW / 2, (SAFE.bottom + CH) / 2, 12, '#fff', 'center', 700);
   }
