@@ -134,6 +134,8 @@ async function route(req, env, url) {
   if (path === '/api/shop/equip' && method === 'POST') return shopEquip(req, env);
   if (path === '/api/shop/freeze' && method === 'POST') return buyFreeze(req, env);
   if (path.startsWith('/api/push/')) return pushRoute(req, env, url, path, method);
+  if (path === '/api/waitlist' && method === 'POST') return joinWaitlist(req, env);
+  if (path === '/api/waitlist/count' && method === 'GET') return waitlistCount(env);
   if (path === '/api/stats' && method === 'GET') return getStats(req, env);
   if (path === '/api/me') {
     if (method === 'GET') return getMe(req, env);
@@ -141,6 +143,26 @@ async function route(req, env, url) {
     if (method === 'DELETE') return deleteMe(req, env);
   }
   throw new HttpError(404, 'Not found.');
+}
+
+/* ---------------- lista de espera de Gravle Studio ---------------- */
+const USE_CASES = new Set(['tiktok', 'youtube', 'fun']);
+async function joinWaitlist(req, env) {
+  let b; try { b = await req.json(); } catch { throw new HttpError(400, 'Invalid request.'); }
+  if (b && b.website) return json({ ok: true });                       // campo trampa: lo rellenan los bots, no las personas
+  const email = String((b && b.email) || '').trim().toLowerCase();
+  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) throw new HttpError(400, 'Please enter a valid email address.');
+  // Freno sencillo contra avalanchas de registros falsos (sin guardar IPs): máximo 30 altas por minuto en total.
+  const recent = await env.DB.prepare('SELECT COUNT(*) AS n FROM waitlist WHERE created_at > ?').bind(Date.now() - 60000).first();
+  if (recent && recent.n >= 30) throw new HttpError(429, 'Lots of people are signing up right now. Please try again in a minute.');
+  const use = USE_CASES.has(b.use) ? b.use : null;
+  const source = String(b.source || '').replace(/[^a-z0-9_.-]/gi, '').slice(0, 40) || null;
+  await env.DB.prepare('INSERT OR IGNORE INTO waitlist (email, use_case, source, created_at) VALUES (?, ?, ?, ?)').bind(email, use, source, Date.now()).run();
+  return json({ ok: true });                                           // misma respuesta si el email ya estaba: no se revela quién está apuntado
+}
+async function waitlistCount(env) {
+  const r = await env.DB.prepare('SELECT COUNT(*) AS n FROM waitlist').first();
+  return new Response(JSON.stringify({ count: (r && r.n) || 0 }), { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=120' } });
 }
 
 async function attemptsToday(env, who, date) {
