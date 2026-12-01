@@ -1,0 +1,148 @@
+// Gravle Studio · motor del duelo (solo física y reglas, sin dibujar).
+// Determinista: misma semilla = mismo combate, siempre. Paso fijo de 1/60 s, sin reloj ni Math.random.
+// Necesita Matter.js cargado antes (window.Matter). Se usa igual en el navegador y en el test de Node.
+(function (root) {
+  'use strict';
+  const { Engine, Bodies, Body, Composite, Events } = root.Matter;
+
+  const W = 540, H = 720;          // tamaño de la arena
+  const DT = 1000 / 60;            // un paso = 1/60 s
+  const R = 28;                    // radio de las bolas
+  const MAX_STEPS = 60 * 60;       // 60 s: si nadie gana, gana quien tenga más vida
+  const HIT_COOLDOWN = 12;         // pasos entre dos golpes del mismo luchador (evita golpes dobles)
+  const TUNE = { steer: 0.06 };    // cuánto se curva cada bola hacia su rival (0 = rebota en línea recta)
+
+  // Personajes. «grow» y «spinGrow» son la regla de crecimiento: lo que mejora con cada golpe acertado.
+  const CHARACTERS = {
+    sword: {
+      id: 'sword', name: 'Sir Slash', weapon: 'Sword', color: '#4cc9f0',
+      hp: 100, dmg: 8, grow: 2, spin: 0.040, spinGrow: 1, bladeLen: 74, bladeW: 10, speed: 5,
+      rule: '+2 damage per hit',
+    },
+    dagger: {
+      id: 'dagger', name: 'Pip', weapon: 'Dagger', color: '#f72585',
+      hp: 100, dmg: 8, grow: 3, spin: 0.085, spinGrow: 1.07, bladeLen: 44, bladeW: 8, speed: 6,
+      rule: '+3 damage and spins faster',
+    },
+  };
+
+  // Generador de números con semilla (mulberry32).
+  function rng(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function makeFighter(def, idx, x, y, angle, heading) {
+    const opt = { restitution: 1, friction: 0, frictionStatic: 0, frictionAir: 0 };
+    const ball = Bodies.circle(x, y, R, { ...opt, label: 'body' });
+    const blade = Bodies.rectangle(x + R + def.bladeLen / 2 - 6, y, def.bladeLen, def.bladeW, { ...opt, label: 'blade' });
+    ball.owner = idx; blade.owner = idx;
+    const body = Body.create({ parts: [ball, blade], ...opt });
+    Body.rotate(body, angle);
+    Body.setVelocity(body, { x: Math.cos(heading) * def.speed, y: Math.sin(heading) * def.speed });
+    return {
+      idx, def, body, ball, blade,
+      hp: def.hp, dmg: def.dmg, spin: def.spin, speed: def.speed,
+      hits: 0, nextHit: 0, totalDamage: 0,
+    };
+  }
+
+  /** Crea un combate. chars = [definiciónA, definiciónB] (por defecto espada vs daga). */
+  function create(seed, chars) {
+    const defs = chars || [CHARACTERS.sword, CHARACTERS.dagger];
+    const rand = rng(seed);
+    const engine = Engine.create({ enableSleeping: false });
+    engine.gravity.x = 0; engine.gravity.y = 0; engine.gravity.scale = 0;
+
+    const t = 200, wall = { isStatic: true, restitution: 1, friction: 0, frictionStatic: 0, label: 'wall' };
+    Composite.add(engine.world, [
+      Bodies.rectangle(W / 2, -t / 2, W + 2 * t, t, wall),
+      Bodies.rectangle(W / 2, H + t / 2, W + 2 * t, t, wall),
+      Bodies.rectangle(-t / 2, H / 2, t, H, wall),
+      Bodies.rectangle(W + t / 2, H / 2, t, H, wall),
+    ]);
+
+    const fighters = [
+      makeFighter(defs[0], 0, W * 0.27, H * 0.5, rand() * Math.PI * 2, (rand() - 0.5) * 1.6),
+      makeFighter(defs[1], 1, W * 0.73, H * 0.5, rand() * Math.PI * 2, Math.PI + (rand() - 0.5) * 1.6),
+    ];
+    Composite.add(engine.world, fighters.map((f) => f.body));
+
+    const state = { seed, step: 0, done: false, winner: null, reason: null, events: [], shake: 0 };
+
+    function finish(winner, reason) {
+      state.done = true; state.winner = winner; state.reason = reason;
+      state.events.push({ step: state.step, type: 'win', by: winner });
+    }
+
+    Events.on(engine, 'collisionStart', (e) => {
+      if (state.done) return;
+      for (const p of e.pairs) {
+        const a = p.bodyA, b = p.bodyB;
+        if (a.label === 'blade' && b.label === 'blade' && a.owner !== b.owner) {
+          state.events.push({ step: state.step, type: 'clash', x: (a.position.x + b.position.x) / 2, y: (a.position.y + b.position.y) / 2 });
+          continue;
+        }
+        let atk = null, def = null;
+        if (a.label === 'blade' && b.label === 'body' && a.owner !== b.owner) { atk = a.owner; def = b.owner; }
+        else if (b.label === 'blade' && a.label === 'body' && a.owner !== b.owner) { atk = b.owner; def = a.owner; }
+        if (atk === null) continue;
+        const A = fighters[atk], D = fighters[def];
+        if (state.step < A.nextHit) continue;
+        A.nextHit = state.step + HIT_COOLDOWN;
+        const dealt = A.dmg, removed = Math.min(dealt, D.hp);   // el daño que cuenta no pasa de la vida que quedaba
+        D.hp -= removed;
+        A.hits++; A.totalDamage += removed;
+        A.dmg += A.def.grow;                                   // regla de crecimiento
+        A.spin = Math.min(0.2, A.spin * A.def.spinGrow);
+        state.shake = 8;
+        state.events.push({ step: state.step, type: 'hit', by: atk, to: def, dmg: dealt, hp: D.hp, nextDmg: A.dmg, x: D.ball.position.x, y: D.ball.position.y });
+        if (D.hp <= 0) { finish(atk, 'ko'); return; }
+      }
+    });
+
+    function stepOnce() {
+      if (state.done) return;
+      for (const f of fighters) Body.setAngularVelocity(f.body, f.spin);
+      Engine.update(engine, DT);
+      for (const f of fighters) {                              // velocidad constante: la acción nunca se apaga
+        const v = f.body.velocity, s = Math.hypot(v.x, v.y);
+        if (s <= 0.01) continue;
+        const o = fighters[1 - f.idx].ball.position, p = f.ball.position;
+        const dx = o.x - p.x, dy = o.y - p.y, d = Math.hypot(dx, dy) || 1;
+        let nx = v.x / s + (dx / d) * TUNE.steer, ny = v.y / s + (dy / d) * TUNE.steer;
+        const n = Math.hypot(nx, ny) || 1;
+        Body.setVelocity(f.body, { x: (nx / n) * f.speed, y: (ny / n) * f.speed });
+      }
+      state.step++;
+      if (state.shake > 0) state.shake--;
+      if (!state.done && state.step >= MAX_STEPS) {
+        const [a, b] = fighters;
+        finish(a.hp >= b.hp ? 0 : 1, 'time');
+      }
+    }
+
+    return { seed, defs, fighters, state, engine, step: stepOnce };
+  }
+
+  // Simula un combate entero sin dibujar (para tests y para precalcular).
+  function runToEnd(seed, chars) {
+    const sim = create(seed, chars);
+    let hash = 0;
+    while (!sim.state.done) {
+      sim.step();
+      if (sim.state.step % 30 === 0) {
+        for (const f of sim.fighters) hash = (Math.imul(hash, 31) + Math.round(f.body.position.x * 100) + Math.round(f.body.position.y * 100)) | 0;
+      }
+    }
+    const { winner, reason, step } = sim.state;
+    return { winner, reason, steps: step, hp: sim.fighters.map((f) => f.hp), hits: sim.fighters.map((f) => f.hits), hash };
+  }
+
+  root.DuelSim = { W, H, DT, R, TUNE, CHARACTERS, create, runToEnd, rng };
+})(typeof window !== 'undefined' ? window : globalThis);
