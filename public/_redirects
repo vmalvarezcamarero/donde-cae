@@ -1,0 +1,7 @@
+# Gravle Studio sustituye al juego diario: la portada lleva a la lista de espera.
+# 302 (temporal) para poder cambiarlo sin que los navegadores lo recuerden para siempre.
+/          /studio/              302
+# Enlaces cortos para la bio y los vídeos (el ?ref= queda guardado con cada email de la lista).
+/tiktok    /studio/?ref=tiktok   302
+/yt        /studio/?ref=youtube  302
+/x         /studio/?ref=x        302
