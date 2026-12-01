@@ -179,19 +179,28 @@
   };
   function deco(ctx, id, stage, o) { const l = LOOKS[id]; if (l && l[stage]) { ctx.save(); l[stage](ctx, o); ctx.restore(); } }
 
+  /* ---------- cara: dos ojos uno al lado del otro, girados hacia donde mira (a = ángulo en coordenadas de la cara, que mira a +x) ---------- */
+  function eyesFor(a) {
+    const lx = Math.cos(a) * 4, ly = 2 + Math.sin(a) * 4;
+    return [-1, 1].map((k) => ({ x: 5 + lx + k * 8.5, y: ly }));
+  }
+  function drawEyes(ctx, eyes, a, hurt) {
+    for (const e of eyes) {
+      ctx.beginPath(); ctx.arc(e.x, e.y, 6, 0, 6.283); ctx.fillStyle = '#fff'; ctx.fill();
+      ctx.beginPath(); ctx.arc(e.x + Math.cos(a) * 2.2, e.y + Math.sin(a) * 2.2, hurt ? 2 : 3.2, 0, 6.283); ctx.fillStyle = hurt ? '#ef476f' : DARK; ctx.fill();
+    }
+  }
+
   /* ---------- retrato (para pruebas y para enseñar al personaje en grande) ---------- */
   function portrait(ctx, def, t, crown) {
-    const col = def.color, a = 0, eyes = [-1, 1].map((k) => ({ x: 5 + Math.cos(Math.PI / 2) * 8 * k, y: Math.sin(Math.PI / 2) * 8 * k }));
+    const col = def.color, a = 0, eyes = eyesFor(0);
     const o = { a, eyes, t: t || 0, col };
     ctx.save(); weapon(ctx, def, col, 6); ctx.restore();
     deco(ctx, def.id, 'back', o);
     const rg = ctx.createRadialGradient(-8, -9, 3, 0, 0, R); rg.addColorStop(0, '#ffffffcc'); rg.addColorStop(0.35, col); rg.addColorStop(1, col);
     ctx.beginPath(); ctx.arc(0, 0, R, 0, 6.283); ctx.fillStyle = rg; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = DARK; ctx.stroke();
     deco(ctx, def.id, 'mid', o);
-    for (const e of eyes) {
-      ctx.beginPath(); ctx.arc(e.x, e.y, 6, 0, 6.283); ctx.fillStyle = '#fff'; ctx.fill();
-      ctx.beginPath(); ctx.arc(e.x + 2.2, e.y, 3.2, 0, 6.283); ctx.fillStyle = DARK; ctx.fill();
-    }
+    drawEyes(ctx, eyes, 0, false);
     deco(ctx, def.id, 'front', o);
     if (crown) {
       ctx.fillStyle = '#ffd166'; ctx.strokeStyle = DARK; ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.beginPath();
@@ -199,5 +208,5 @@
     }
   }
 
-  root.DuelLooks = { weapon, deco, portrait };
+  root.DuelLooks = { weapon, deco, portrait, eyesFor, drawEyes };
 })(typeof window !== 'undefined' ? window : globalThis);

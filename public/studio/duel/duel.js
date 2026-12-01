@@ -311,26 +311,23 @@
     ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(Math.atan2(g.uy, g.ux));
     Looks.weapon(ctx, f.def, col, Math.min(34, 4 + f.hits * 3 + (f.lunge > 0 ? 12 : 0)) * S);
     ctx.restore();
-    const a = Math.atan2(o.y - p.y, o.x - p.x), ex = Math.cos(a) * 5, ey = Math.sin(a) * 5, hurt = f.hp / f.def.hp < 0.3;
-    const eyes = [-1, 1].map((k) => ({ x: ex + Math.cos(a + Math.PI / 2) * 8 * k, y: ey + Math.sin(a + Math.PI / 2) * 8 * k }));
-    const dec = { a, eyes, t: sim.state.step, col };
-    ctx.save(); ctx.translate(p.x, p.y); Looks.deco(ctx, f.def.id, 'back', dec); ctx.restore();
-
-    // bola
+    // cara: siempre derecha y vuelta hacia el rival (el complemento se ve siempre arriba); las pupilas le siguen
+    const dx = o.x - p.x, dy = o.y - p.y, hurt = f.hp / f.def.hp < 0.3;
+    if (!f.face || dx * f.face < -12) f.face = dx >= 0 ? 1 : -1;      // margen para no girar de golpe a cada paso
+    const face = f.face, al = Math.atan2(dy, dx * face);              // hacia dónde mira, en coordenadas de la cara
+    const v = f.body.velocity, tilt = Math.max(-0.28, Math.min(0.28, v.x * 0.035));
+    const eyes = Looks.eyesFor(al);
+    const dec = { a: al, eyes, t: sim.state.step, col };
     const white = flash[side] > 0, pulse = 1 + (flash[side] > 0 ? flash[side] * 0.012 : 0) + (winner ? 0.08 : 0);
-    ctx.save(); ctx.translate(p.x, p.y); ctx.scale(pulse, pulse);
-    const rg = ctx.createRadialGradient(-8, -9, 3, 0, 0, R); rg.addColorStop(0, '#ffffffcc'); rg.addColorStop(0.35, col); rg.addColorStop(1, col);
+    ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(tilt); ctx.scale(face * pulse, pulse);
+    Looks.deco(ctx, f.def.id, 'back', dec);
+    const rg = ctx.createRadialGradient(-8 * face, -9, 3, 0, 0, R); rg.addColorStop(0, '#ffffffcc'); rg.addColorStop(0.35, col); rg.addColorStop(1, col);
     ctx.beginPath(); ctx.arc(0, 0, R, 0, 6.283); ctx.fillStyle = white ? '#ffffff' : rg; ctx.fill();
     ctx.lineWidth = 3; ctx.strokeStyle = '#0b0d14'; ctx.stroke();
+    Looks.deco(ctx, f.def.id, 'mid', dec);
+    Looks.drawEyes(ctx, eyes, al, hurt);
+    Looks.deco(ctx, f.def.id, 'front', dec);
     ctx.restore();
-    ctx.save(); ctx.translate(p.x, p.y); Looks.deco(ctx, f.def.id, 'mid', dec); ctx.restore();
-    // cara: ojos que miran al rival
-    for (const e of eyes) {
-      const cx = p.x + e.x, cy = p.y + e.y;
-      ctx.beginPath(); ctx.arc(cx, cy, 6, 0, 6.283); ctx.fillStyle = '#fff'; ctx.fill();
-      ctx.beginPath(); ctx.arc(cx + Math.cos(a) * 2.2, cy + Math.sin(a) * 2.2, hurt ? 2 : 3.2, 0, 6.283); ctx.fillStyle = hurt ? '#ef476f' : '#0b0d14'; ctx.fill();
-    }
-    ctx.save(); ctx.translate(p.x, p.y); Looks.deco(ctx, f.def.id, 'front', dec); ctx.restore();
     if (winner) {                                                 // corona
       ctx.fillStyle = '#ffd166'; ctx.strokeStyle = '#0b0d14'; ctx.lineWidth = 2; ctx.beginPath();
       const cx = p.x, cy = p.y - R - 16; ctx.moveTo(cx - 16, cy); ctx.lineTo(cx - 18, cy - 18); ctx.lineTo(cx - 8, cy - 9); ctx.lineTo(cx, cy - 22); ctx.lineTo(cx + 8, cy - 9); ctx.lineTo(cx + 18, cy - 18); ctx.lineTo(cx + 16, cy); ctx.closePath(); ctx.fill(); ctx.stroke();
