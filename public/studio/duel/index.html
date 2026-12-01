@@ -12,11 +12,12 @@
   html, body { margin: 0; height: 100%; background: #0b0d14; color: #e9ecf5; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
   body { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 8px; }
   canvas { display: block; background: #12151f; border-radius: 14px; box-shadow: 0 8px 40px #0008;
-    aspect-ratio: 9 / 16; height: calc(100dvh - 96px); max-width: 100%; touch-action: manipulation; }
+    aspect-ratio: 9 / 16; height: calc(100dvh - 150px); max-width: 100%; touch-action: manipulation; }
   .bar { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center; }
   button { font: inherit; font-weight: 700; font-size: 14px; color: #0b0d14; background: #e9ecf5; border: 0; border-radius: 10px; padding: 10px 14px; cursor: pointer; }
   button.alt { background: #232839; color: #e9ecf5; }
   button:disabled { opacity: .45; cursor: default; }
+  select { font: inherit; font-weight: 700; font-size: 14px; color: #e9ecf5; background: #232839; border: 0; border-radius: 10px; padding: 10px 10px; }
   .seed { font-size: 12px; color: #8b93ad; }
   .tag { font-size: 11px; color: #8b93ad; }
   .back { font-size: 12px; color: #8b93ad; text-decoration: none; }
@@ -26,6 +27,7 @@
 </style>
 </head>
 <body>
+  <div class="bar pick"><select id="selA" aria-label="Fighter 1"></select><span class="seed">vs</span><select id="selB" aria-label="Fighter 2"></select><button id="rand" class="alt">🎲 Random</button></div>
   <canvas id="c" width="1080" height="1920" aria-label="Physics duel: Sir Slash versus Pip"></canvas>
   <div class="bar">
     <button id="rematch">Rematch (new seed)</button>
@@ -33,6 +35,7 @@
     <button id="speed" class="alt">Speed ×1</button>
     <button id="mute" class="alt">🔊 Sound on</button>
     <button id="guides" class="alt">TikTok guides: off</button>
+    <button id="resetSeries" class="alt">Reset series</button>
     <button id="rec" class="alt">Record clip</button>
     <span class="seed" id="seedLabel"></span>
   </div>
