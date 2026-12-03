@@ -4,3 +4,7 @@ Tipografías (SIL Open Font License 1.1), recortadas a caracteres latinos y en w
 - Bangers — The Bangers Project Authors
 - Comic Neue — The Comic Neue Project Authors
 Originales: https://github.com/google/fonts
+- Anton — The Anton Project Authors
+- Barlow Condensed — The Barlow Project Authors
+- Fredoka — The Fredoka Project Authors
+- Nunito — The Nunito Project Authors

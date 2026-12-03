@@ -193,7 +193,7 @@
     const q = new URLSearchParams({ embed: '1', app: '1', a: state.pick[0], b: state.pick[1], seed: String(state.chosen.seed),
       hook: $('hookIn').value.trim(), handle: $('handleIn').value.trim(),
       cta: $('ctaIn').value.trim(), hype: $('optHype').checked ? '1' : '0',
-      slowmo: $('optSlow').checked ? '1' : '0', fx: $('optFx').checked ? '1' : '0', cap: $('optCap').checked ? '1' : '0' });
+      slowmo: $('optSlow').checked ? '1' : '0', fx: $('optFx').checked ? '1' : '0', cap: $('optCap').checked ? '1' : '0', style: state.look });
     return '/studio/duel/?' + q.toString();
   }
   function reloadPreview() { $('previewFrame').src = previewUrl(); $('playBtn').hidden = false; }
@@ -206,6 +206,16 @@
   }
   $('hookIn').oninput = $('handleIn').oninput = $('ctaIn').oninput = (e) => { e.target.dataset.touched = '1'; clearTimeout(reloadT); reloadT = setTimeout(reloadPreview, 700); };
   ['optCap', 'optFx', 'optSlow', 'optHype'].forEach((id) => { $(id).onchange = reloadPreview; });
+  // estilo del vídeo: se recuerda para la próxima vez
+  const LOOKS = ['neon', 'lab', 'comic', 'fight', 'toy'];
+  try { const v = localStorage.getItem('gravle-look'); state.look = LOOKS.includes(v) ? v : 'neon'; } catch (e) { state.look = 'neon'; }
+  function paintLooks() { document.querySelectorAll('#looks .look').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.look === state.look))); }
+  document.querySelectorAll('#looks .look').forEach((b) => {
+    b.onclick = () => { if (state.look === b.dataset.look) return; state.look = b.dataset.look; paintLooks(); try { localStorage.setItem('gravle-look', state.look); } catch (e) {} track('app-look', { look: state.look }); reloadPreview(); };
+    b.onkeydown = (e) => { if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return; e.preventDefault(); const i = (LOOKS.indexOf(state.look) + (e.key === 'ArrowRight' ? 1 : LOOKS.length - 1)) % LOOKS.length;
+      document.querySelector('#looks .look[data-look="' + LOOKS[i] + '"]').click(); document.querySelector('#looks .look[data-look="' + LOOKS[i] + '"]').focus(); };
+  });
+  paintLooks();
   $('playBtn').onclick = () => { $('previewFrame').contentWindow.postMessage({ type: 'replay' }, location.origin); $('playBtn').hidden = true; };
   $('exportBtn').onclick = () => {
     $('rendering').hidden = false; $('renderBar').style.width = '0%'; $('playBtn').hidden = true;

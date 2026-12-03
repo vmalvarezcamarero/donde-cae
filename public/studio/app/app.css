@@ -279,7 +279,8 @@ button { font: inherit; color: inherit; }
 
   /* 3 · personalizar: vista previa a la izquierda, ajustes a la derecha */
   #s-custom { display: grid; grid-template-columns: 420px 1fr; column-gap: 48px; align-content: start;
-    grid-template-areas: "top top" "preview fields" "preview opts" "preview cta" "preview ."; }
+    grid-template-areas: "top top" "preview looks" "preview fields" "preview opts" "preview cta" "preview ."; }
+  #s-custom > .looks { grid-area: looks; padding: 18px 0 4px; flex-wrap: wrap; overflow: visible; }
   #s-custom > .top { grid-area: top; }
   #s-custom > .preview { grid-area: preview; padding: 12px 0 0; }
   #s-custom > .fields { grid-area: fields; padding: 12px 0 0; }
@@ -322,3 +323,33 @@ button { font: inherit; color: inherit; }
   .done-head h1 { margin: 0; font-family: var(--display); font-weight: 800; font-size: 40px; letter-spacing: -0.02em; }
   .done-head p { margin: 6px 0 0; color: var(--muted); }
 }
+
+/* estilo del vídeo (Neon, cuaderno, cómic, noche de combate, juguetes) */
+.looks { display: flex; gap: 10px; overflow-x: auto; padding: 14px 20px 4px; scrollbar-width: none; }
+.looks::-webkit-scrollbar { display: none; }
+.look { flex: 0 0 auto; width: 84px; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 0; background: none; border: 0; color: var(--text); font: inherit; cursor: pointer; position: relative; }
+.look b { font-size: 12px; font-weight: 700; line-height: 1.15; text-align: center; color: var(--muted); }
+.look .tag { position: absolute; top: -6px; right: -4px; font-size: 9px; }
+.look[aria-checked="true"] b { color: var(--text); }
+.lk { width: 84px; height: 108px; border-radius: 14px; position: relative; overflow: hidden; border: 2px solid var(--line2); display: block; }
+.look[aria-checked="true"] .lk { border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold); }
+.look:focus-visible .lk { outline: 2px solid var(--gold); outline-offset: 3px; }
+.lk i { position: absolute; width: 26px; height: 26px; border-radius: 50%; }
+.lk i:first-child { left: 14px; top: 58px; background: #4cc9f0; }
+.lk i:last-child { right: 14px; top: 26px; background: #b388ff; }
+.lk-neon { background: radial-gradient(circle at 50% 45%, #1b2033, #0b0d14); }
+.lk-neon i { box-shadow: 0 0 14px currentColor; border: 2px solid #0b0d14; }
+.lk-neon i:first-child { color: #4cc9f0; } .lk-neon i:last-child { color: #b388ff; }
+.lk-lab { background-color: #f6f1e3; background-image: linear-gradient(#dde7ec 1px, transparent 1px), linear-gradient(90deg, #dde7ec 1px, transparent 1px); background-size: 9px 9px; }
+.lk-lab::after { content: ''; position: absolute; left: 30px; top: 46px; width: 34px; height: 20px; border: 2px solid #e63946; border-radius: 50%; transform: rotate(-8deg); }
+.lk-lab i { border: 2px solid #23324d; }
+.lk-comic { background: #fff radial-gradient(#ffde00 32%, transparent 34%) 0 0 / 8px 8px; }
+.lk-comic i { border: 3px solid #111; box-shadow: 3px 3px 0 #111; }
+.lk-comic::after { content: 'BONK!'; position: absolute; left: 22px; top: 6px; font: 400 13px/1 Impact, sans-serif; color: #ff3b30; background: #ffde00; border: 2px solid #111; padding: 1px 3px; transform: rotate(-6deg); }
+.lk-fight { background: radial-gradient(ellipse at 50% 20%, #3a3326, #0b0b0c 75%); }
+.lk-fight::before { content: ''; position: absolute; inset: 14px 10px; border: 2px solid #f2b705; }
+.lk-fight::after { content: 'K.O.'; position: absolute; left: 18px; bottom: 8px; font: 700 12px/1 Impact, sans-serif; color: #0b0b0c; background: #f2b705; padding: 2px 8px; transform: skewX(-10deg); }
+.lk-fight i { border: 2px solid #0b0b0c; }
+.lk-toy { background: #ffd9c7; }
+.lk-toy::before { content: ''; position: absolute; inset: 10px; border-radius: 14px; background: #7fc8a9; }
+.lk-toy i { border: 2px solid #4a2c5e; background-image: radial-gradient(circle at 35% 30%, rgba(255,255,255,.8) 0 3px, transparent 4px); }

@@ -12,7 +12,7 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Inter:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="app.css?v=6">
+<link rel="stylesheet" href="app.css?v=7">
 <script defer src="https://cloud.umami.is/script.js" data-website-id="85313345-61e7-43d0-9200-e1e60b2d9753"></script>
 </head>
 <body>
@@ -102,6 +102,13 @@
       <div class="phone"><iframe id="previewFrame" title="Video preview" allow="autoplay"></iframe>
         <button type="button" class="play" id="playBtn" aria-label="Play preview with sound"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l12 7-12 7z" fill="#fff"/></svg></button>
       </div>
+    </div>
+    <div class="looks" role="radiogroup" aria-label="Video style" id="looks">
+      <button type="button" role="radio" class="look" data-look="neon" aria-checked="true"><span class="lk lk-neon"><i></i><i></i></span><b>Neon</b></button>
+      <button type="button" role="radio" class="look" data-look="lab" aria-checked="false"><span class="lk lk-lab"><i></i><i></i></span><b>Lab notebook</b><em class="tag gold">NEW</em></button>
+      <button type="button" role="radio" class="look" data-look="comic" aria-checked="false"><span class="lk lk-comic"><i></i><i></i></span><b>Comic</b><em class="tag gold">NEW</em></button>
+      <button type="button" role="radio" class="look" data-look="fight" aria-checked="false"><span class="lk lk-fight"><i></i><i></i></span><b>Fight night</b><em class="tag gold">NEW</em></button>
+      <button type="button" role="radio" class="look" data-look="toy" aria-checked="false"><span class="lk lk-toy"><i></i><i></i></span><b>Toy box</b><em class="tag gold">NEW</em></button>
     </div>
     <div class="fields">
       <label>Opening hook<input type="text" id="hookIn" maxlength="60" autocomplete="off"></label>
@@ -274,7 +281,7 @@
 <script src="/studio/duel/sim.js"></script>
 <script src="/studio/duel/looks.js"></script>
 <script src="/studio/duel/custom.js"></script>
-<script src="app.js?v=6"></script>
-<script src="editor.js?v=6"></script>
+<script src="app.js?v=7"></script>
+<script src="editor.js?v=7"></script>
 </body>
 </html>
