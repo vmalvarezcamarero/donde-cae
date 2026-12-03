@@ -154,6 +154,37 @@
   const HOOK = (QP.get('hook') || '').slice(0, 60), HANDLE = (QP.get('handle') || '').slice(0, 30);
   const SLOWMO = QP.get('slowmo') === '1', FX = QP.get('fx') !== '0', CAPS = QP.get('cap') !== '0';
   let koStep = Infinity, slowAcc = 0, slowPhase = false, progT = 0;
+  // Modo «hype» (app): narra el combate con subtítulos grandes y emojis según lo que pasa, como los vídeos de la cuenta.
+  const HYPE = APP && QP.get('hype') !== '0', CTA = (QP.get('cta') || '').slice(0, 60);
+  const EMOJI_FONT = '"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
+  let hype = null, stickers = [], hy = null, nowMs = 0;
+  function resetHype() { hype = null; stickers = []; hy = { first: false, low: [false, false], back: [false, false], gap: [0, 0], asked: false, said: 0 }; }
+  function say(textStr, color, emoji, prio, big) {                 // un subtítulo nuevo solo pisa al actual si es más importante o el actual ya ha durado
+    if (!HYPE) return;
+    if (hype && nowMs - hype.t0 < 900 && (prio || 1) < hype.prio) return;
+    hype = { text: textStr, color: color || '#ffffff', t0: nowMs, prio: prio || 1, big: !!big };
+    if (emoji) sticker(emoji);
+  }
+  function sticker(ch) {
+    const spots = [[0.82, 0.30], [0.18, 0.30], [0.82, 0.70], [0.18, 0.70]], sp = spots[stickers.length % spots.length];
+    stickers.push({ ch, x: AX + W * SC * sp[0], y: AY + H * SC * sp[1], t0: nowMs, rot: (Math.random() - 0.5) * 0.5 });
+  }
+  function drawHype() {
+    if (!HYPE) return;
+    stickers = stickers.filter((st) => nowMs - st.t0 < 1300);
+    for (const st of stickers) {
+      const k = (nowMs - st.t0) / 1300, sc = easeOutBack(k * 6) * (k > 0.85 ? (1 - k) / 0.15 : 1);
+      ctx.save(); ctx.translate(st.x, st.y); ctx.rotate(st.rot + Math.sin(nowMs / 90) * 0.12); ctx.scale(sc, sc);
+      ctx.font = '64px ' + EMOJI_FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(st.ch, 0, 0); ctx.restore();
+    }
+    if (!hype) return;
+    const age = nowMs - hype.t0, life = hype.big ? 1600 : 1250; if (age > life) { hype = null; return; }
+    const k = easeOutBack(age / 140), fade = age > life - 200 ? (life - age) / 200 : 1, size0 = hype.big ? 58 : 40;
+    ctx.save(); ctx.globalAlpha = Math.max(0, fade); ctx.translate(CW / 2, SAFE.bottom + 40); ctx.scale(k, k);
+    ctx.font = '900 ' + size0 + 'px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+    const sz = Math.min(size0, size0 * (CW - 40) / Math.max(1, ctx.measureText(hype.text).width));
+    text(hype.text, 0, 0, sz, hype.color, 'center', 900, '#0b0d14'); ctx.restore();
+  }
 
   function validId(id) { return ORDER.includes(id); }
   function fixPair() { if (pick[0] === pick[1]) pick[1] = ORDER[(ORDER.indexOf(pick[0]) + 1) % ORDER.length]; }
@@ -200,7 +231,8 @@
     caption = { text: sim.fighters[0].def.name + ' vs ' + sim.fighters[1].def.name, color: '#e9ecf5' };
     musicStop(0.03); sfx.riser();
     koStep = Infinity; slowAcc = 0; slowPhase = false;
-    if (SLOWMO) try { koStep = window.DuelSim.runToEnd(seed, [CHARACTERS[pick[0]], CHARACTERS[pick[1]]]).steps; } catch (e) {}
+    resetHype();
+    if (SLOWMO || HYPE) try { koStep = window.DuelSim.runToEnd(seed, [CHARACTERS[pick[0]], CHARACTERS[pick[1]]]).steps; } catch (e) {}
   }
 
   /* ---------------- efectos ---------------- */
@@ -232,6 +264,16 @@
         if (e.healed > 0) popups.push({ x: A.ball.position.x, y: A.ball.position.y - 70, text: '+' + e.healed + ' HP', size: 20, color: '#06d6a0', outline: '#0b0d14', age: 0, max: 44, rise: 26 });
         caption = { text: A.def.name + ' hits ' + D.def.name + ' for ' + e.dmg + (e.healed > 0 ? '  ·  heals ' + e.healed : '  ·  damage now ' + e.nextDmg), color: col };
         sfx.hit(A.hits, e.dmg);
+        if (HYPE) {
+          const hpA = A.hp, hpD = D.hp, low = hpD > 0 && hpD / D.def.hp <= 0.2;
+          hy.gap[e.by] = Math.max(hy.gap[e.by], hpD - hpA);
+          if (!hy.first) { hy.first = true; say('FIRST BLOOD!', col, '⚔️', 2); }
+          else if (hpD > 0 && !hy.back[e.by] && hy.gap[e.by] >= 30 && hpA > hpD) { hy.back[e.by] = true; say('COMEBACK!', col, '😱', 4); }
+          else if (low && !hy.low[e.to]) { hy.low[e.to] = true; say(Math.ceil(hpD) + ' HP LEFT!', '#ff6b81', '😰', 4); }
+          else if (combo.n >= 3) say(A.def.name.toUpperCase() + ' COMBO ×' + combo.n + '!', col, combo.n >= 4 ? '🔥' : null, 3);
+          else if (e.dmg >= 16) say('HUGE HIT!', col, '💥', 2);
+          else if (e.healed >= 4 && Math.random() < 0.4) say(A.def.name.toUpperCase() + ' HEALS!', '#06d6a0', '💚', 1);
+        }
       } else if (e.type === 'clash') {
         sparks(e.x, e.y, '#ffd166', 18, 1.3); ring(e.x, e.y, '#ffd166', 46, 14, 3);
         popups.push({ x: e.x, y: e.y - 20, text: 'CLASH', size: 24, color: '#ffd166', outline: '#0b0d14', age: 0, max: 36, rise: 20 });
@@ -241,7 +283,7 @@
         popups.push({ x: f.ball.position.x, y: f.ball.position.y - 50, text: '!', size: 34, color: f.def.color, outline: '#0b0d14', age: 0, max: 30, rise: 10 });
         caption = { text: f.def.name + ' charges!', color: f.def.color }; sfx.lunge();
       } else if (e.type === 'win') {
-        sfx.ko();
+        sfx.ko(); if (HYPE) { hype = null; say('K.O.!', '#ffd166', '💀', 9, true); }
       }
     }
   }
@@ -413,9 +455,12 @@
       ctx.font = '900 40px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif'; const hs = Math.min(40, 40 * 460 / Math.max(1, ctx.measureText(HOOK).width));
       text(HOOK, 0, 0, hs, '#ffffff', 'center', 900, '#0b0d14'); ctx.restore();
     }
+    if (HYPE && intro <= 0 && !sim.state.done && !hy.asked && isFinite(koStep) && sim.state.step > koStep * 0.38) { hy.asked = true; say('WHO ARE YOU BETTING ON?', '#ffffff', '👇', 5); }
+    if (HYPE && sim.state.done && winnerAge > 75 && hy.said < 1) { hy.said = 1; const wf = sim.fighters[sim.state.winner]; say(wf.def.name.toUpperCase() + ' WINS!', wf.def.color, '🏆', 9, true); }
     if (slowPhase && !sim.state.done) { ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(0, SAFE.top, CW, 14); ctx.fillRect(0, SAFE.bottom - 14, CW, 14); }
     if (intro > 0) renderIntro();
     if (sim.state.done) { renderEnd(); drawConfetti(); }
+    if (intro <= 0) drawHype();
     if (guides && !recording) drawGuides();
     if (whiteFlash > 0.01) { ctx.fillStyle = 'rgba(255,255,255,' + whiteFlash + ')'; ctx.fillRect(0, 0, CW, CH); whiteFlash *= 0.8; }
   }
@@ -514,7 +559,7 @@
     text(l.def.name + ' · ' + l.hits + ' hits · ' + l.totalDamage + ' damage', CW / 2, 612, 16, '#aab2cc', 'center', 700);
     if (serie) text('SERIES · ' + serie, CW / 2, 652, 24, '#ffd166', 'center', 900, '#0b0d14');
     const pulse = 1 + Math.sin(age * 0.15) * 0.03;
-    ctx.save(); ctx.translate(CW / 2, 694); ctx.scale(pulse, pulse); text('Who should fight next? Comment below!', 0, 0, 19, '#ffffff', 'center', 800, '#0b0d14'); ctx.restore();
+    ctx.save(); ctx.translate(CW / 2, 694); ctx.scale(pulse, pulse); text(CTA || 'Who should fight next? Comment below!', 0, 0, 19, '#ffffff', 'center', 800, '#0b0d14'); ctx.restore();
     if (HANDLE) { text(HANDLE, CW / 2, 652, 28, '#ffd166', 'center', 900, '#0b0d14'); text('made with gravle.app', CW / 2, bot - 14, 14, '#ffffff77', 'center', 800); }
     else text('gravle.app', CW / 2, bot - 14, 20, '#ffffff77', 'center', 900);
     ctx.restore();
@@ -545,6 +590,7 @@
     if (winnerAge === WIN_OVERLAY - 10) { sfx.fanfare(); confetti(sim.fighters[sim.state.winner].def.color); }
   }
   function frame(now) {
+    nowMs = now;
     requestAnimationFrame(frame);
     if (!last) last = now;
     acc += Math.min(100, now - last); last = now;
