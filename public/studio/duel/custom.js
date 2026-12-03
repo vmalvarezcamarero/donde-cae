@@ -17,11 +17,22 @@
     scythe: { name: 'Scythe', bladeLen: 78, bladeW: 18 },
     flail: { name: 'Flail', bladeLen: 62, bladeW: 24 },
   };
-  // Poderes: lo que mejora con cada golpe acertado.
+  // Escalera de poderes por defecto (para luchadores creados antes de que existieran los poderes).
+  const DEFAULT_LADDER = [{ fx: 'overdrive', name: '' }, { fx: 'shockwave', name: '' }, { fx: 'lightning', name: '' }];
+  // Los poderes que se desbloquean en el combate: siempre 3, con un efecto de la lista general y un nombre libre.
+  function ladder(list) {
+    const P = (Sim && Sim.POWERS) || {};
+    return [0, 1, 2].map((i) => {
+      const p = (list || DEFAULT_LADDER)[i] || DEFAULT_LADDER[i], fx = P[p.fx] ? p.fx : DEFAULT_LADDER[i].fx;
+      const name = String(p.name || '').replace(/\s+/g, ' ').trim().slice(0, 18);
+      return { fx, name: name || (P[fx] ? P[fx].name : fx) };
+    });
+  }
+  // Regla de crecimiento: lo que mejora con cada golpe acertado.
   const POWERS = {
     dmg2: { label: '+2 damage per hit', grow: 2 },
     heavy: { label: '+1 damage per hit', grow: 1 },
-    heal: { label: 'Heals 4 HP every hit', grow: 1, heal: 4 },
+    heal: { label: 'Heals 3 HP every hit', grow: 1, heal: 3 },
     faster: { label: 'Faster every hit', grow: 1, speedGrow: 1.06, spinGrow: 1.04 },
     spin: { label: 'Spins faster every hit', grow: 1, spinGrow: 1.07 },
   };
@@ -46,6 +57,7 @@
       grow: p.grow, heal: p.heal || 0, spinGrow: p.spinGrow || 1, speedGrow: p.speedGrow || 1,
       bladeLen: w.bladeLen, bladeW: w.bladeW, rule: p.label.charAt(0).toLowerCase() + p.label.slice(1),
       weaponId: c.weapon, look: c.look || 'none', face: c.face || 'classic', faceMode: c.faceMode || 'preset',
+      powers: ladder(c.powers),
     };
   }
   const imgCache = {};
@@ -73,6 +85,6 @@
   function remove(id) { store(load().filter((c) => c.id !== id)); register(); }
   const newId = () => 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
-  root.GravleCustom = { WEAPONS, POWERS, STATS, load, save, remove, register, physics, toDef, newId };
+  root.GravleCustom = { WEAPONS, POWERS, STATS, ladder, DEFAULT_LADDER, load, save, remove, register, physics, toDef, newId };
   register();
 })(typeof window !== 'undefined' ? window : globalThis);

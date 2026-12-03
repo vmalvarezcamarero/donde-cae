@@ -399,3 +399,17 @@ button { font: inherit; color: inherit; }
 .fight { transition: transform .15s, border-color .15s; }
 @media (hover: hover) { .fight:hover { transform: translateY(-2px); border-color: #4a5372; } }
 @media (prefers-reduced-motion: reduce) { .pop, .slam, .vs, .vs.vs-hit, .shake, .spin svg, .screen.enter, .rise, .pop-in, .match.just, .side.win, .champ-in, .slot.active, .champion::after, .cta::after { animation: none !important; } .tile:hover { transform: none; } }
+
+/* editor: escalera de poderes */
+.ed-note { margin: -4px 0 12px; font-size: 13px; color: var(--muted); }
+.pw-list { display: flex; flex-direction: column; gap: 10px; }
+.pw-row { display: flex; gap: 10px; align-items: flex-start; padding: 10px; border-radius: 14px; background: var(--s1); border: 1px solid var(--line2); }
+.pw-row > i { flex: 0 0 auto; width: 26px; height: 26px; margin-top: 7px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-style: normal; font-weight: 800; font-size: 13px; color: var(--bg); background: var(--gold); }
+.pw-f { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.pw-f label { display: block; }
+.pw-f select, .pw-f input { width: 100%; height: 40px; border-radius: 10px; border: 1px solid var(--line2); background: var(--bg); color: var(--text); font: inherit; font-size: 14px; padding: 0 10px; box-sizing: border-box; }
+.pw-f select { appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%); background-position: calc(100% - 16px) 17px, calc(100% - 11px) 17px; background-size: 5px 5px; background-repeat: no-repeat; padding-right: 28px; font-weight: 700; }
+.pw-f input::placeholder { color: #69718c; }
+.pw-f select:focus-visible, .pw-f input:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+.pw-f small { grid-column: 1 / -1; font-size: 12px; color: var(--muted); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

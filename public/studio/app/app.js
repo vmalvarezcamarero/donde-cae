@@ -208,7 +208,7 @@
     state.chosen = null; renderResults();
     const id = ++state.simId, n = 300;
     if (worker) worker.terminate();
-    worker = new Worker('finder.js');
+    worker = new Worker('finder.js?v=10');
     $('simProgress').hidden = false; $('simProgress').querySelector('span').style.width = '0%';
     worker.onmessage = (e) => {
       const m = e.data; if (m.id !== id) return;
@@ -237,8 +237,11 @@
     const t = ['Won by ' + f.hpWin + ' HP'];
     if (f.behind >= 30) t.push('Was ' + f.behind + ' HP behind');
     else if (f.healed >= 12) t.push('Healed ' + f.healed + ' HP');
+    else if (f.clutch) t.push('Clutch power');
+    else if (f.dodges >= 3) t.push(f.dodges + ' dodges');
+    else if (f.freeze) t.push('Time stop');
     else if (f.combo >= 3) t.push('Combo ×' + f.combo);
-    else t.push(f.hits + ' hits');
+    else t.push(f.powers + ' power-ups');
     return t;
   }
   const mmss = (s) => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
@@ -347,7 +350,7 @@
   let evWorker = null;
   function findFight(a, b, n) {
     return new Promise((resolve) => {
-      if (!evWorker) evWorker = new Worker('finder.js');
+      if (!evWorker) evWorker = new Worker('finder.js?v=10');
       const id = 'ev' + Math.random();
       const h = (e) => {
         if (e.data.id !== id || e.data.type !== 'done') return;
