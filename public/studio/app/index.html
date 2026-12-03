@@ -12,7 +12,7 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Inter:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="app.css?v=7">
+<link rel="stylesheet" href="app.css?v=8">
 <script defer src="https://cloud.umami.is/script.js" data-website-id="85313345-61e7-43d0-9200-e1e60b2d9753"></script>
 </head>
 <body>
@@ -22,6 +22,10 @@
   <section class="screen" id="s-pick" aria-labelledby="h-pick">
     <header class="top">
       <a class="logo" href="/studio/">gravle<b>.</b><span>studio</span></a>
+      <button type="button" class="icon-btn snd" id="sndBtn" aria-pressed="true" aria-label="Sound on">
+        <svg class="on" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/><path d="M19 6a8.5 8.5 0 0 1 0 12"/></svg>
+        <svg class="off" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="m17 9 5 6M22 9l-5 6"/></svg>
+      </button>
       <div class="steps" aria-label="Step 1 of 3"><i class="on wide"></i><i></i><i></i></div>
     </header>
     <div class="intro">
@@ -278,10 +282,11 @@
 </main>
 
 <script src="/studio/duel/matter.min.js"></script>
-<script src="/studio/duel/sim.js"></script>
-<script src="/studio/duel/looks.js"></script>
-<script src="/studio/duel/custom.js"></script>
-<script src="app.js?v=7"></script>
-<script src="editor.js?v=7"></script>
+<script src="/studio/duel/sim.js?v=9"></script>
+<script src="/studio/duel/looks.js?v=9"></script>
+<script src="/studio/duel/custom.js?v=9"></script>
+<script src="fx.js?v=8"></script>
+<script src="app.js?v=8"></script>
+<script src="editor.js?v=8"></script>
 </body>
 </html>

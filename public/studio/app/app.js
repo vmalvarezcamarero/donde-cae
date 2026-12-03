@@ -8,17 +8,73 @@
   const $ = (id) => document.getElementById(id);
   const NEW = new Set(['scythe', 'flail']);
   const track = (name, data) => { try { window.umami && window.umami.track(name, data); } catch (e) {} };
+  const FX = window.GravleFX || { sfx() {}, burst() {}, confetti() {}, centerOf: () => [0, 0], anim() {}, REDUCED: true, isMuted: () => true, setMuted() {} };
 
   const state = { pick: ['scythe', 'flail'], next: 0, style: 'photo', pool: [], chosen: null, clip: null, simId: 0, mode: 'battle', sel: [], origin: 'fight', event: null, hookPreset: '' };
   const MODE = { cup: { min: 3, max: 8 }, league: { min: 3, max: 99 } };
 
   /* ---------------- dibujo de retratos ---------------- */
-  function drawPortrait(canvas, id, flip, crown) {
+  function drawPortrait(canvas, id, flip, crown, an) {          // an: animación (bote, giro, escala, mirada)
     const d = CHARACTERS[id], ctx = canvas.getContext('2d'), w = canvas.width, h = canvas.height;
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, w, h);
-    const span = 28 + 28 + d.bladeLen + 8, s = Math.min((w * 0.92) / span, (h * 0.8) / 64);
-    ctx.translate(w / 2, h * 0.56); ctx.scale(flip ? -s : s, s); ctx.translate(-(d.bladeLen / 2 - 4), 0);
-    Looks.portrait(ctx, d, 0, crown);
+    const span = 28 + 28 + d.bladeLen + 8, s = Math.min((w * 0.92) / span, (h * 0.8) / 64) * (an ? an.scale : 1);
+    ctx.translate(w / 2 + (an ? an.dx : 0), h * 0.56 + (an ? an.bob * (h / 100) : 0)); ctx.scale(flip ? -s : s, s); ctx.translate(-(d.bladeLen / 2 - 4), 0);
+    if (an) ctx.rotate(an.tilt);
+    Looks.portrait(ctx, d, an ? an.t : 0, crown, an ? an.a : 0);
+  }
+
+  /* ---------------- retratos vivos: respiran, se balancean y miran al cursor ---------------- */
+  const live = new Map();                                         // canvas → { id, flip, crown, kind, el, ph, pop, slam }
+  function liveSet(canvas, id, flip, kind, el, crown) {
+    const o = live.get(canvas) || { ph: Math.random() * 6.283, pop: 0, slam: 0 };
+    Object.assign(o, { id, flip, kind, el: el || canvas, crown }); live.set(canvas, o);
+    drawPortrait(canvas, id, flip, crown);
+    return o;
+  }
+  let pointer = null;
+  addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') pointer = { x: e.clientX, y: e.clientY }; }, { passive: true });
+  function liveLoop(ts) {
+    requestAnimationFrame(liveLoop);
+    if (document.hidden || FX.REDUCED) return;
+    const t = ts / 1000;
+    for (const [c, o] of live) {
+      if (!c.isConnected) { live.delete(c); continue; }
+      if (c.offsetParent === null) continue;                      // pantalla oculta
+      const r = c.getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight) continue;
+      const hover = o.el.matches && o.el.matches(':hover'), sel = o.kind === 'slot' || o.kind === 'champ' || (o.el.classList && (o.el.classList.contains('sel') || o.el.getAttribute('aria-checked') === 'true'));
+      const sp = hover ? 2.3 : sel ? 1.5 : 1, amp = hover ? 1.15 : sel ? 0.85 : 0.5;
+      let a;
+      if (pointer && (o.kind === 'tile' || o.kind === 'slot')) a = Math.atan2(pointer.y - (r.top + r.height * 0.56), pointer.x - (r.left + r.width / 2));
+      else a = o.kind === 'slot' ? 0 : Math.sin(t * 0.8 + o.ph) * 0.9;
+      if (o.flip) a = Math.PI - a;
+      o.pop = Math.max(0, o.pop - 0.06); o.slam = Math.max(0, o.slam - 0.075);
+      const popS = o.pop > 0 ? Math.sin(o.pop * Math.PI) * 0.28 : 0, slamS = o.slam > 0 ? Math.pow(o.slam, 2) * 0.55 : 0;
+      drawPortrait(c, o.id, o.flip, o.crown, {
+        t: t * 60, a, scale: 1 + popS + slamS + (o.kind === 'champ' ? Math.sin(t * 3) * 0.03 : 0),
+        bob: Math.sin(t * 2.6 * sp + o.ph) * 3.2 * amp - (o.kind === 'champ' ? Math.abs(Math.sin(t * 3.2)) * 5 : 0),
+        tilt: Math.sin(t * 1.6 * sp + o.ph) * 0.07 * amp + (hover ? Math.sin(t * 9) * 0.04 : 0),
+        dx: o.slam > 0.5 ? (Math.random() - 0.5) * 6 * o.slam : 0,
+      });
+    }
+  }
+  requestAnimationFrame(liveLoop);
+  // el luchador «vuela» de la ficha a su hueco P1/P2 y cae con un golpe
+  function flyTo(fromEl, toCanvas, id, flip, done) {
+    if (FX.REDUCED || !fromEl || !toCanvas.getBoundingClientRect || !document.body.animate) { done(); return; }
+    const a = fromEl.getBoundingClientRect(), b = toCanvas.getBoundingClientRect();
+    const c = document.createElement('canvas'); c.width = 144; c.height = 88; drawPortrait(c, id, flip);
+    c.style.cssText = 'position:fixed;left:' + a.left + 'px;top:' + a.top + 'px;width:' + a.width + 'px;height:' + a.height + 'px;pointer-events:none;z-index:55';
+    document.body.appendChild(c);
+    const dx = b.left + b.width / 2 - (a.left + a.width / 2), dy = b.top + b.height / 2 - (a.top + a.height / 2), k = b.width / a.width;
+    const an = c.animate([{ transform: 'translate(0,0) scale(1) rotate(0deg)' }, { transform: 'translate(' + dx * 0.5 + 'px,' + (dy * 0.5 - 60) + 'px) scale(' + (1 + k) / 2 * 1.15 + ') rotate(' + (flip ? 10 : -10) + 'deg)', offset: 0.55 }, { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(' + k + ') rotate(0deg)' }], { duration: 300, easing: 'cubic-bezier(.5,0,.6,1)' });
+    an.onfinish = () => { c.remove(); done(); };
+  }
+  function slamSlot(i) {
+    const el = $('slot' + i), o = live.get(el.querySelector('canvas'));
+    if (o) o.slam = 1;
+    FX.anim(el, 'slam'); FX.anim(document.querySelector('.versus .vs'), 'vs-hit');
+    const [x, y] = FX.centerOf(el.querySelector('canvas')); FX.burst(x, y + 20, [CHARACTERS[state.pick[i]].color, '#ffd166', '#ffffff'], 18, 1.2);
+    FX.sfx('slam');
   }
   const lighten = (hex) => hex + '55';
 
@@ -47,14 +103,15 @@
         ? 'Pick ' + M.min + ' to ' + max + ' fighters. The order sets the seeds: top seeds get a bye when the numbers don’t fit.'
         : 'Pick ' + M.min + ' to ' + max + ' fighters. Everyone fights everyone once.';
       const ol = $('lineupList'); ol.innerHTML = '';
-      state.sel.forEach((id, i) => { const li = document.createElement('li'), n = document.createElement('i'); n.textContent = i + 1; n.style.setProperty('--c', CHARACTERS[id].color); li.append(n, CHARACTERS[id].name); ol.appendChild(li); });
+      state.sel.forEach((id, i) => { const li = document.createElement('li'), n = document.createElement('i'); n.textContent = i + 1; n.style.setProperty('--c', CHARACTERS[id].color); li.append(n, CHARACTERS[id].name); if (id === state.lastAdded) li.className = 'pop-in'; ol.appendChild(li); });
+      state.lastAdded = null;
       label.textContent = (state.mode === 'cup' ? 'Create tournament' : 'Create league') + (state.sel.length ? ' · ' + state.sel.length + ' ' : ' ');
       $('toFight').disabled = state.sel.length < M.min || state.sel.length > max;
     } else { label.textContent = 'Find an epic fight '; $('toFight').disabled = false; }
     state.pick.forEach((id, i) => {
       const d = CHARACTERS[id], el = $('slot' + i);
       el.style.setProperty('--c', d.color); el.style.setProperty('--glow', lighten(d.color));
-      drawPortrait(el.querySelector('canvas'), id, i === 1);
+      liveSet(el.querySelector('canvas'), id, i === 1, 'slot', el);
       el.querySelector('b').textContent = d.name;
       el.querySelector('small').textContent = d.weapon + ' · ' + d.rule;
       el.classList.toggle('active', state.next === i);
@@ -69,8 +126,9 @@
         b.innerHTML = '<canvas width="144" height="88"></canvas><span></span>';
         b.querySelector('span').textContent = d.name;
         if (!d.custom && NEW.has(id)) { const n = document.createElement('em'); n.className = 'new'; n.textContent = 'NEW'; b.appendChild(n); }
-        drawPortrait(b.querySelector('canvas'), id, false);
-        b.onclick = () => choose(id);
+        liveSet(b.querySelector('canvas'), id, false, 'tile', b);
+        b.onclick = () => choose(id, b);
+        b.onpointerenter = (e) => { if (e.pointerType === 'mouse') FX.sfx('hover'); };
         w.appendChild(b);
         if (d.custom) {
           const e = document.createElement('button'); e.type = 'button'; e.className = 'tile-edit'; e.setAttribute('aria-label', 'Edit ' + d.name);
@@ -91,28 +149,57 @@
       if (i >= 0) { const t = document.createElement('i'); t.className = 'badge'; t.textContent = multi ? String(i + 1) : 'P' + (i + 1); b.appendChild(t); }
     }
   }
-  function choose(id) {
+  const tileOf = (id) => document.querySelector('#roster .tile[data-id="' + id + '"]');
+  function popTile(b, color, n) {
+    if (!b) return; const o = live.get(b.querySelector('canvas')); if (o) o.pop = 1;
+    FX.anim(b, 'pop'); const [x, y] = FX.centerOf(b); FX.burst(x, y, [color, '#ffffff'], n || 12, 0.8);
+  }
+  let busy = false;                                               // mientras gira el sorteo no se puede elegir
+  function choose(id, b) {
+    if (busy) return;
+    b = b || tileOf(id); const col = CHARACTERS[id].color;
     if (state.mode !== 'battle') {
       const i = state.sel.indexOf(id), max = Math.min(MODE[state.mode].max, ORDER.length);
-      if (i >= 0) state.sel.splice(i, 1); else if (state.sel.length < max) state.sel.push(id);
+      if (i >= 0) { state.sel.splice(i, 1); FX.sfx('unselect'); FX.anim(b, 'pop'); }
+      else if (state.sel.length < max) { state.sel.push(id); FX.sfx('select', state.sel.length - 1); popTile(b, col); state.lastAdded = id; }
+      else { FX.sfx('nope'); FX.anim(b, 'shake'); FX.anim($('lineupHint'), 'shake'); }
       renderPick(); return;
     }
-    if (state.pick.includes(id)) { state.next = state.pick.indexOf(id) === 0 ? 1 : 0; renderPick(); return; }
-    state.pick[state.next] = id; state.next = 1 - state.next; state.pool = []; renderPick();
+    if (state.pick.includes(id)) { state.next = state.pick.indexOf(id) === 0 ? 1 : 0; FX.sfx('tap'); popTile(b, col, 6); renderPick(); return; }
+    const slot = state.next;
+    state.pick[slot] = id; state.next = 1 - state.next; state.pool = [];
+    FX.sfx('select', slot); popTile(b, col);
+    flyTo(b, $('slot' + slot).querySelector('canvas'), id, slot === 1, () => { if (state.pick[slot] === id && !$('s-pick').hidden) slamSlot(slot); });   // la animación nunca bloquea otros toques
+    renderPick();
   }
-  $('slot0').onclick = () => { state.next = 0; renderPick(); };
-  $('slot1').onclick = () => { state.next = 1; renderPick(); };
-  document.querySelectorAll('.modes button').forEach((b) => { b.onclick = () => { state.mode = b.dataset.mode; renderPick(); }; });
+  $('slot0').onclick = () => { state.next = 0; FX.sfx('tap'); FX.anim($('slot0'), 'pop'); renderPick(); };
+  $('slot1').onclick = () => { state.next = 1; FX.sfx('tap'); FX.anim($('slot1'), 'pop'); renderPick(); };
+  document.querySelectorAll('.modes button').forEach((b) => { b.onclick = () => { if (state.mode === b.dataset.mode) return; state.mode = b.dataset.mode; FX.sfx('whoosh'); FX.anim(b, 'pop'); renderPick(); FX.anim($('s-pick').querySelector('.roster'), 'rise'); }; });
+  // «Random»: sorteo tipo tragaperras que va frenando hasta caer en la pareja (o el grupo) final
   $('randomBtn').onclick = () => {
-    if (state.mode !== 'battle') {
-      const max = Math.min(MODE[state.mode].max, ORDER.length), k = Math.max(MODE[state.mode].min, Math.min(max, state.sel.length || 4));
-      state.sel = ORDER.slice().sort(() => Math.random() - 0.5).slice(0, k); renderPick(); return;
-    }
-    const a = ORDER[Math.floor(Math.random() * ORDER.length)]; let b = a;
-    while (b === a) b = ORDER[Math.floor(Math.random() * ORDER.length)];
-    state.pick = [a, b]; state.pool = []; renderPick();
+    if (busy) return; busy = true; FX.anim($('randomBtn'), 'spin');
+    const multi = state.mode !== 'battle', delays = [40, 45, 50, 60, 70, 85, 100, 120, 150, 190];
+    let final;
+    if (multi) { const max = Math.min(MODE[state.mode].max, ORDER.length), k = Math.max(MODE[state.mode].min, Math.min(max, state.sel.length || 4)); final = ORDER.slice().sort(() => Math.random() - 0.5).slice(0, k); }
+    else { const a = ORDER[Math.floor(Math.random() * ORDER.length)]; let b = a; while (b === a) b = ORDER[Math.floor(Math.random() * ORDER.length)]; final = [a, b]; }
+    if (FX.REDUCED) delays.length = 0;
+    let i = 0;
+    const spin = () => {
+      if (i < delays.length) {
+        FX.sfx('tick', 1 + (i % 3) * 0.12);
+        if (multi) { document.querySelectorAll('#roster .tile').forEach((t) => t.classList.remove('flash')); const t = document.querySelectorAll('#roster .tile')[i % ORDER.length]; if (t) t.classList.add('flash'); }
+        else { [0, 1].forEach((s) => { const el = $('slot' + s), o = live.get(el.querySelector('canvas')), id = ORDER[(i * 3 + s * 5 + Math.floor(Math.random() * 3)) % ORDER.length];
+          if (o) o.id = id; el.querySelector('b').textContent = CHARACTERS[id].name; el.style.setProperty('--c', CHARACTERS[id].color); el.style.setProperty('--glow', lighten(CHARACTERS[id].color)); }); }
+        setTimeout(spin, delays[i++]); return;
+      }
+      document.querySelectorAll('#roster .tile.flash').forEach((t) => t.classList.remove('flash'));
+      busy = false;
+      if (multi) { state.sel = final; renderPick(); final.forEach((id, k) => setTimeout(() => { FX.sfx('select', k); popTile(tileOf(id), CHARACTERS[id].color, 8); }, k * 70)); }
+      else { state.pick = final; state.pool = []; renderPick(); slamSlot(0); setTimeout(() => slamSlot(1), 120); }
+    };
+    spin();
   };
-  $('toFight').onclick = () => { if (state.mode !== 'battle') { createEvent(); return; } go('fight'); if (!state.pool.length) simulate(false); };
+  $('toFight').onclick = () => { if (busy) return; FX.sfx('confirm'); if (state.mode !== 'battle') { createEvent(); return; } go('fight'); if (!state.pool.length) simulate(false); };
 
   /* ---------------- 2 · buscar el combate ---------------- */
   let worker = null;
@@ -126,7 +213,7 @@
     worker.onmessage = (e) => {
       const m = e.data; if (m.id !== id) return;
       if (m.type === 'progress') $('simProgress').querySelector('span').style.width = Math.round((m.done / m.n) * 100) + '%';
-      if (m.type === 'done') { state.pool = state.pool.concat(m.fights); $('simProgress').hidden = true; renderResults(); worker.terminate(); worker = null; }
+      if (m.type === 'done') { state.pool = state.pool.concat(m.fights); $('simProgress').hidden = true; state.fresh = true; renderResults(); worker.terminate(); worker = null; FX.sfx('ding'); }
     };
     worker.onerror = () => { $('simProgress').querySelector('em').textContent = 'Something went wrong. Try Re-roll.'; };
     worker.postMessage({ a: state.pick[0], b: state.pick[1], n, id, defs: simDefs(state.pick) });
@@ -160,7 +247,7 @@
     document.querySelectorAll('#styles button').forEach((b) => b.setAttribute('aria-checked', b.dataset.style === state.style ? 'true' : 'false'));
     const chip = $('pairChip'); chip.innerHTML = '';
     state.pick.forEach((id, i) => {
-      const c = document.createElement('canvas'); c.width = 88; c.height = 56; drawPortrait(c, id, i === 1);
+      const c = document.createElement('canvas'); c.width = 88; c.height = 56; liveSet(c, id, i === 1, 'mini');
       const s = document.createElement('span'); s.textContent = CHARACTERS[id].name; s.style.color = CHARACTERS[id].color;
       if (i === 0) { chip.append(c, s); const v = document.createElement('span'); v.textContent = 'vs'; v.style.color = 'var(--muted)'; chip.append(v); }
       else chip.append(s, c);
@@ -169,23 +256,25 @@
     const top = rank(state.style, state.pool);
     if (!state.chosen || !top.includes(state.chosen)) state.chosen = top[0] || null;
     if (!top.length) { box.innerHTML = '<p class="empty">No knockouts this time. Try Re-roll.</p>'; }
-    top.forEach((f) => {
+    const fresh = state.fresh; state.fresh = false;
+    top.forEach((f, k) => {
       const d = CHARACTERS[state.pick[f.winner]], b = document.createElement('button');
+      if (fresh) { b.classList.add('rise'); b.style.animationDelay = k * 60 + 'ms'; }
       b.type = 'button'; b.className = 'fight'; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', f === state.chosen ? 'true' : 'false');
       const wide = matchMedia('(min-width: 900px)').matches;
       b.innerHTML = '<canvas width="' + (wide ? 288 : 144) + '" height="' + (wide ? 120 : 100) + '"></canvas><span class="info"><span class="who"></span><span class="tags"></span><span class="meta"></span></span><span class="dot"></span>';
-      drawPortrait(b.querySelector('canvas'), state.pick[f.winner], f.winner === 1);
+      liveSet(b.querySelector('canvas'), state.pick[f.winner], f.winner === 1, 'card', b);
       const who = b.querySelector('.who'); who.textContent = d.name + ' wins'; who.style.color = d.color;
       tagsFor(f).forEach((t) => { const s = document.createElement('span'); s.textContent = t; b.querySelector('.tags').appendChild(s); });
       b.querySelector('.meta').textContent = mmss(f.secs) + ' · ' + f.hits + ' hits';
-      b.onclick = () => { state.chosen = f; renderResults(); };
+      b.onclick = () => { if (state.chosen !== f) FX.sfx('select', 1); state.chosen = f; renderResults(); const nb = box.children[top.indexOf(f)]; if (nb) { FX.anim(nb, 'pop'); const [x, y] = FX.centerOf(nb.querySelector('.dot')); FX.burst(x, y, ['#ffd166', d.color], 8, 0.6); } };
       box.appendChild(b);
     });
     $('toCustom').disabled = !state.chosen;
   }
-  document.querySelectorAll('#styles button').forEach((b) => { b.onclick = () => { state.style = b.dataset.style; state.chosen = null; renderResults(); }; });
-  $('reroll').onclick = () => simulate(true);
-  $('toCustom').onclick = () => { if (!state.chosen) return; state.origin = 'fight'; state.hookPreset = ''; state.ctaPreset = ''; track('app-fight', { style: state.style, a: state.pick[0], b: state.pick[1] }); openCustom(); };
+  document.querySelectorAll('#styles button').forEach((b) => { b.onclick = () => { if (state.style !== b.dataset.style) { FX.sfx('whoosh'); FX.anim(b, 'pop'); state.fresh = true; } state.style = b.dataset.style; state.chosen = null; renderResults(); }; });
+  $('reroll').onclick = () => { FX.sfx('tap'); FX.anim($('reroll'), 'spin'); simulate(true); };
+  $('toCustom').onclick = () => { if (!state.chosen) return; FX.sfx('confirm'); state.origin = 'fight'; state.hookPreset = ''; state.ctaPreset = ''; track('app-fight', { style: state.style, a: state.pick[0], b: state.pick[1] }); openCustom(); };
 
   /* ---------------- 3 · personalizar ---------------- */
   let reloadT = 0;
@@ -218,6 +307,7 @@
   paintLooks();
   $('playBtn').onclick = () => { $('previewFrame').contentWindow.postMessage({ type: 'replay' }, location.origin); $('playBtn').hidden = true; };
   $('exportBtn').onclick = () => {
+    FX.sfx('confirm');
     $('rendering').hidden = false; $('renderBar').style.width = '0%'; $('playBtn').hidden = true;
     $('previewFrame').contentWindow.postMessage({ type: 'mute', on: false }, location.origin);
     $('previewFrame').contentWindow.postMessage({ type: 'record' }, location.origin);
@@ -232,6 +322,7 @@
 
   /* ---------------- 4 · listo ---------------- */
   function showDone(blob, ext) {
+    FX.sfx('fanfare'); setTimeout(() => FX.confetti(['#ffd166', CHARACTERS[state.pick[0]].color, CHARACTERS[state.pick[1]].color, '#ffffff'], 90), 150);
     if (state.clip) URL.revokeObjectURL(state.clip.url);
     const A = CHARACTERS[state.pick[0]], B = CHARACTERS[state.pick[1]];
     const name = 'gravle-' + A.name.toLowerCase().replace(/\W+/g, '-') + '-vs-' + B.name.toLowerCase().replace(/\W+/g, '-') + '.' + ext;
@@ -305,21 +396,22 @@
     if (type === 'cup') state.event.rounds = buildCup(ids); else state.event.days = buildLeague(ids);
     $('eventName').value = state.event.name; $('simEvent').hidden = false; $('simEvent').disabled = false;
     track('app-event', { type, n: ids.length });
-    go('event'); renderEvent();
+    state.eventFresh = 1; go('event'); renderEvent();
   }
   $('eventName').oninput = () => { if (state.event) state.event.name = $('eventName').value.trim() || (state.event.type === 'cup' ? 'Gravle Cup' : 'Gravle League'); };
 
   function sideEl(id, m, emptyText) {
     const el = document.createElement('div'); el.className = 'side';
     if (!id) { el.classList.add('empty'); el.textContent = emptyText; return el; }
-    const c = document.createElement('canvas'); c.width = 96; c.height = 60; drawPortrait(c, id, false);
+    const c = document.createElement('canvas'); c.width = 96; c.height = 60; liveSet(c, id, false, 'mini', el);
     const n = document.createElement('span'); n.textContent = CHARACTERS[id].name; n.style.color = CHARACTERS[id].color;
     el.append(c, n);
     if (m.winner) el.classList.add(m.winner === id ? 'win' : 'lose');
     return el;
   }
   function matchEl(m, label) {
-    const box = document.createElement('div'); box.className = 'match';
+    const box = document.createElement('div'); box.className = 'match' + (m === state.justDone ? ' just' : '');
+    if (state.eventFresh) { box.classList.add('rise'); box.style.animationDelay = (state.eventFresh++ - 1) * 45 + 'ms'; }
     box.append(sideEl(m.a, m, m.bye ? 'Bye' : 'To be decided'), sideEl(m.b, m, m.bye ? 'Bye' : 'To be decided'));
     const f = document.createElement('div'); f.className = 'mfoot';
     const info = document.createElement('span');
@@ -364,7 +456,7 @@
       const st = standings(ev), body = $('standings'); body.innerHTML = '';
       st.forEach((r, i) => {
         const tr = document.createElement('tr'); if (i === 0 && ev.done) tr.className = 'lead';
-        const c = document.createElement('canvas'); c.width = 80; c.height = 50; drawPortrait(c, r.id, false);
+        const c = document.createElement('canvas'); c.width = 80; c.height = 50; liveSet(c, r.id, false, 'mini', tr);
         tr.innerHTML = '<td>' + (i + 1) + '</td><td class="f"></td><td>' + r.w + '</td><td>' + r.l + '</td><td>' + r.pts + '</td><td>' + (r.diff > 0 ? '+' : '') + r.diff + '</td>';
         const nm = document.createElement('span'); nm.textContent = CHARACTERS[r.id].name; nm.style.color = CHARACTERS[r.id].color;
         tr.children[1].append(c, nm); body.appendChild(tr);
@@ -378,22 +470,24 @@
       });
       if (ev.done) champ = st[0].id;
     }
+    state.eventFresh = 0;
     $('champion').hidden = !champ;
     if (champ) {
-      drawPortrait($('champion').querySelector('canvas'), champ, false, true);
+      liveSet($('champion').querySelector('canvas'), champ, false, 'champ', $('champion'), true);
       $('champion').querySelector('b').textContent = CHARACTERS[champ].name; $('champion').querySelector('b').style.color = CHARACTERS[champ].color;
       $('champion').querySelector('em').textContent = ev.name;
     }
   }
   $('simEvent').onclick = async () => {
     const ev = state.event; if (!ev || ev.running) return;
+    FX.sfx('confirm');
     ev.running = true; $('simEvent').disabled = true; $('eventProgress').hidden = false;
     const todo = allMatches(ev).filter((m) => !m.winner), bar = $('eventProgress').querySelector('span'), msg = $('eventProgress').querySelector('em');
     let done = 0;
     const step = async (m) => {
       msg.textContent = 'Fight ' + (done + 1) + ' of ' + todo.length + ': ' + CHARACTERS[m.a].name + ' vs ' + CHARACTERS[m.b].name;
       let f = await findFight(m.a, m.b, 120); if (!f) f = await findFight(m.a, m.b, 240);
-      if (f) { m.fight = f; m.winner = f.winner === 0 ? m.a : m.b; }
+      if (f) { m.fight = f; m.winner = f.winner === 0 ? m.a : m.b; state.justDone = m; FX.sfx('hit'); }
       done++; bar.style.width = Math.round((done / todo.length) * 100) + '%';
     };
     if (ev.type === 'cup') {
@@ -401,8 +495,15 @@
     } else {
       for (const m of ev.days.flat()) { await step(m); renderEvent(); }
     }
-    ev.done = true; ev.running = false; $('eventProgress').hidden = true; $('simEvent').hidden = true;
+    ev.done = true; ev.running = false; $('eventProgress').hidden = true; $('simEvent').hidden = true; state.justDone = null;
     track('app-event-done', { type: ev.type, n: ev.ids.length }); renderEvent();
+    // campeón: fanfarria, confeti y golpe de la tarjeta
+    const ch = $('champion'); if (!ch.hidden) {
+      ch.scrollIntoView({ behavior: FX.REDUCED ? 'auto' : 'smooth', block: 'center' });
+      setTimeout(() => { FX.sfx('fanfare'); FX.anim(ch, 'champ-in'); const o = live.get(ch.querySelector('canvas')); if (o) o.slam = 1;
+        const c = CHARACTERS[ev.done && (ev.type === 'cup' ? ev.rounds[ev.rounds.length - 1][0].winner : standings(ev)[0].id)]; const [x, y] = FX.centerOf(ch);
+        FX.burst(x, y, ['#ffd166', c ? c.color : '#ffffff', '#ffffff'], 30, 1.6); FX.confetti(['#ffd166', c ? c.color : '#4cc9f0', '#ef476f', '#06d6a0', '#ffffff'], 140); }, 350);
+    }
   };
 
   /* imagen del cuadro o de la tabla (1080×1920, para publicar) */
@@ -470,6 +571,7 @@
   const SCREENS = { pick: 's-pick', fight: 's-fight', custom: 's-custom', done: 's-done', event: 's-event' };
   function go(name) {
     for (const [k, id] of Object.entries(SCREENS)) $(id).hidden = k !== name;
+    FX.anim($(SCREENS[name]), 'enter'); if (name !== 'custom' && name !== 'done') FX.sfx('whoosh');
     if (name !== 'custom') $('previewFrame').src = 'about:blank';
     if (name === 'fight') renderResults();
     if (name === 'pick') renderPick();
@@ -487,7 +589,15 @@
   // las fotos y dibujos cargan después del primer dibujo: se repinta lo visible cuando llegan
   let imgT = 0;
   window.addEventListener('gravle-img', () => { clearTimeout(imgT); imgT = setTimeout(() => { if (!$('s-pick').hidden) refreshRoster(); if (!$('s-fight').hidden) renderResults(); if (!$('s-event').hidden) renderEvent(); }, 60); });
-  window.GravleApp = { go, state, refreshRoster, drawPortrait, track, simDefs, SCREENS };
+  // sonido de la app (se recuerda); toques suaves en interruptores y botones de la pantalla de personalizar
+  const sndBtn = $('sndBtn');
+  if (sndBtn) {
+    const paint = () => { sndBtn.setAttribute('aria-pressed', String(!FX.isMuted())); sndBtn.setAttribute('aria-label', FX.isMuted() ? 'Sound off' : 'Sound on'); };
+    sndBtn.onclick = () => { FX.setMuted(!FX.isMuted()); paint(); FX.sfx('tap'); }; paint();
+  }
+  document.querySelectorAll('.opts input[type="checkbox"]').forEach((i) => i.addEventListener('change', () => FX.sfx('tick', i.checked ? 1.2 : 0.8)));
+  document.querySelectorAll('#looks .look').forEach((b) => b.addEventListener('click', () => { FX.sfx('select', 2); FX.anim(b, 'pop'); }));
+  window.GravleApp = { go, state, refreshRoster, drawPortrait, track, simDefs, SCREENS, FX };
   renderPick();
   track('app-open');
 })();
