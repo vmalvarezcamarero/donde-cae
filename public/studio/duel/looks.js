@@ -3,13 +3,20 @@
 // Coordenadas locales: el origen es el centro de la bola y +x apunta por donde va el arma.
 (function (root) {
   'use strict';
-  const R = 28, DARK = '#0b0d14', INK = '#2a2f45';
+  const R = 28;
+  let DARK = '#0b0d14', INK = '#2a2f45', LWK = 1, BALL = 'gloss', GLOWK = 1;   // estilo visual (lo cambia setStyle)
+  // Estilos: 'gloss' (neón, el de siempre) · 'lab' (cuaderno: tinta azul y sombreado a lápiz) · 'comic' (contorno grueso y trama de puntos)
+  function setStyle(id) {
+    if (id === 'lab') { DARK = '#23324d'; INK = '#23324d'; LWK = 1.15; BALL = 'lab'; GLOWK = 0.35; }
+    else if (id === 'comic') { DARK = '#111111'; INK = '#111111'; LWK = 1.9; BALL = 'comic'; GLOWK = 0; }
+    else { DARK = '#0b0d14'; INK = '#2a2f45'; LWK = 1; BALL = 'gloss'; GLOWK = 1; }
+  }
 
   /* ---------- utilidades ---------- */
-  function paint(ctx, fill, lw) { ctx.fillStyle = fill; ctx.fill(); ctx.lineWidth = lw || 1.6; ctx.strokeStyle = INK; ctx.lineJoin = 'round'; ctx.stroke(); }
+  function paint(ctx, fill, lw) { ctx.fillStyle = fill; ctx.fill(); ctx.lineWidth = (lw || 1.6) * LWK; ctx.strokeStyle = INK; ctx.lineJoin = 'round'; ctx.stroke(); }
   function steel(ctx, glow, col) {                              // metal con brillo; el halo de color crece con los golpes
     const g = ctx.createLinearGradient(0, -9, 0, 9); g.addColorStop(0, '#ffffff'); g.addColorStop(0.5, '#dfe7ee'); g.addColorStop(1, '#8f9db5');
-    ctx.shadowColor = col; ctx.shadowBlur = glow; paint(ctx, g, 1.6); ctx.shadowBlur = 0;
+    ctx.shadowColor = col; ctx.shadowBlur = glow * GLOWK; paint(ctx, g, 1.6); ctx.shadowBlur = 0;
   }
   function wood(ctx, x, y, w, h) { ctx.beginPath(); ctx.rect(x, y, w, h); paint(ctx, '#9a6a35', 1.4); }
   function rrect(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
@@ -251,8 +258,23 @@
     const ph = def.photoImg;
     if (white) { ctx.fillStyle = '#ffffff'; ctx.fill(); }
     else if (ph && ph.complete && ph.naturalWidth) { ctx.save(); ctx.clip(); ctx.drawImage(ph, -R, -R, 2 * R, 2 * R); ctx.restore(); }
+    else if (BALL === 'lab') {                                         // tinta plana + sombreado a lápiz abajo a la derecha
+      ctx.fillStyle = col; ctx.fill();
+      ctx.save(); ctx.clip(); ctx.beginPath(); ctx.arc(-7, -8, R * 1.02, 0, 6.283); ctx.rect(R + 4, -R - 4, -2 * R - 8, 2 * R + 8); ctx.clip('evenodd');
+      ctx.strokeStyle = DARK; ctx.globalAlpha = 0.42; ctx.lineWidth = 1.3;
+      for (let k = -2 * R; k < 2 * R; k += 4.2) { ctx.beginPath(); ctx.moveTo(k, R); ctx.lineTo(k + 2 * R, -R); ctx.stroke(); }
+      ctx.restore();
+    } else if (BALL === 'comic') {                                     // color plano, trama de puntos en la sombra y brillo blanco
+      ctx.fillStyle = col; ctx.fill();
+      ctx.save(); ctx.clip(); ctx.fillStyle = 'rgba(0,0,0,.34)';
+      for (let y = -R; y <= R; y += 5) for (let x = -R + ((y / 5) % 2 ? 2.5 : 0); x <= R; x += 5) {
+        const d = (x + y) / (2 * R); if (d < 0.05) continue; ctx.beginPath(); ctx.arc(x, y, Math.min(2.3, d * 2.6), 0, 6.283); ctx.fill();
+      }
+      ctx.restore();
+      ctx.beginPath(); ctx.arc(0, 0, R - 7, Math.PI * 1.08, Math.PI * 1.42); ctx.lineCap = 'round'; ctx.lineWidth = 4.5; ctx.strokeStyle = '#ffffffdd'; ctx.stroke();
+    }
     else { const rg = ctx.createRadialGradient(-8, -9, 3, 0, 0, R); rg.addColorStop(0, '#ffffffcc'); rg.addColorStop(0.35, col); rg.addColorStop(1, col); ctx.fillStyle = rg; ctx.fill(); }
-    ctx.beginPath(); ctx.arc(0, 0, R, 0, 6.283); ctx.lineWidth = 3; ctx.strokeStyle = DARK; ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, 0, R, 0, 6.283); ctx.lineWidth = BALL === 'comic' ? 4.5 : BALL === 'lab' ? 2.6 : 3; ctx.strokeStyle = DARK; ctx.stroke();
   }
   function drawFace(ctx, def, eyes, a, hurt) {
     if (def.faceMode === 'photo' && def.photoImg) return;           // la foto ya es la cara
@@ -282,5 +304,5 @@
     }
   }
 
-  root.DuelLooks = { weapon, deco, portrait, eyesFor, drawEyes, drawFace, drawBall, drawFighterBody, lookId, FACES, FACE_IDS, LOOK_IDS: Object.keys(LOOKS), WEAPON_IDS: Object.keys(WEAPONS) };
+  root.DuelLooks = { setStyle, ink: () => DARK, weapon, deco, portrait, eyesFor, drawEyes, drawFace, drawBall, drawFighterBody, lookId, FACES, FACE_IDS, LOOK_IDS: Object.keys(LOOKS), WEAPON_IDS: Object.keys(WEAPONS) };
 })(typeof window !== 'undefined' ? window : globalThis);

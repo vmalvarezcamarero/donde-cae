@@ -1,0 +1,6 @@
+Tipografías (SIL Open Font License 1.1), recortadas a caracteres latinos y en woff2:
+- Caveat — The Caveat Project Authors
+- IBM Plex Mono — IBM Corp.
+- Bangers — The Bangers Project Authors
+- Comic Neue — The Comic Neue Project Authors
+Originales: https://github.com/google/fonts
