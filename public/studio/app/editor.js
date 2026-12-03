@@ -81,7 +81,7 @@
     return {
       id: editingId || 'preview', name: ($('edName').value.trim() || 'Rookie').slice(0, 16), color: ed.color,
       face: ed.face, faceMode: ed.faceMode, drawing: ed.faceMode === 'draw' ? ed.drawing : null, photo: ed.faceMode === 'photo' ? ed.photo : null,
-      look: ed.look, weapon: ed.weapon, power: ed.power, hp: ed.hp, dmg: ed.dmg, speed: ed.speed, spin: ed.spin,
+      look: ed.look, weapon: ed.weapon, power: ed.power, hp: ed.hp, dmg: ed.dmg, speed: ed.speed, spin: ed.spin, powers: C.ladder(ed.powers),
       statsMode: ed.statsMode, winrate: ed.winrate,
     };
   }
@@ -143,6 +143,28 @@
       b.onclick = () => { ed.power = k; changed(true); }; pc.appendChild(b);
     });
     for (const b of pc.children) b.setAttribute('aria-checked', b.dataset.k === ed.power ? 'true' : 'false');
+    paintPowers();
+  }
+  // escalera de 3 poderes: efecto (de la lista general) + nombre propio
+  const ORD = ['1st power · early', '2nd power · mid fight', '3rd power · late'];
+  function paintPowers() {
+    const box = $('pwList'), P = Sim.POWERS;
+    ed.powers = C.ladder(ed.powers).map((p, i) => ({ fx: p.fx, name: (ed.powers && ed.powers[i] && ed.powers[i].name) || '' }));
+    if (!box.children.length) [0, 1, 2].forEach((i) => {
+      const row = document.createElement('div'); row.className = 'pw-row';
+      row.innerHTML = '<i aria-hidden="true">' + (i + 1) + '</i><div class="pw-f"><label><span class="sr">' + ORD[i] + ': effect</span><select></select></label>' +
+        '<label><span class="sr">' + ORD[i] + ': name</span><input type="text" maxlength="18" autocomplete="off" spellcheck="false"></label><small></small></div>';
+      const sel = row.querySelector('select');
+      Sim.POWER_IDS.forEach((k) => { const o = document.createElement('option'); o.value = k; o.textContent = P[k].name; sel.appendChild(o); });
+      sel.onchange = () => { ed.powers[i].fx = sel.value; paintPowers(); changed(true); };
+      row.querySelector('input').oninput = (e) => { ed.powers[i].name = e.target.value; changed(false); };
+      box.appendChild(row);
+    });
+    [...box.children].forEach((row, i) => {
+      const p = ed.powers[i], sel = row.querySelector('select'), inp = row.querySelector('input');
+      sel.value = p.fx; if (document.activeElement !== inp) inp.value = p.name;
+      inp.placeholder = P[p.fx].name; row.querySelector('small').textContent = ORD[i] + ' · ' + P[p.fx].desc;
+    });
   }
 
   /* ---------------- cara: modo ---------------- */
@@ -295,7 +317,7 @@
   let wWorker = null;
   function winrate(def, per) {
     return new Promise((res) => {
-      if (!wWorker) wWorker = new Worker('finder.js');
+      if (!wWorker) wWorker = new Worker('finder.js?v=10');
       const id = 'w' + Math.random(), plain = Object.assign({}, def); delete plain.photoImg; delete plain.drawingImg; plain.id = '__test';
       const opps = Sim.ORDER.filter((x) => !Sim.CHARACTERS[x].custom).map((x) => Sim.CHARACTERS[x]);
       const h = (e) => { if (e.data.id !== id) return; wWorker.removeEventListener('message', h); res(e.data.rate); };
@@ -312,9 +334,13 @@
       if (hi - lo <= 10) break;
     }
     ed.hp = best;
+    if (ed.hp >= C.STATS.hp.max - 10 && lo >= C.STATS.hp.max - 20) ed.hp = C.STATS.hp.max;            // ni con la vida al máximo llega: tope
     $('meterLabel').textContent = 'Checking…';
     ed.winrate = await winrate(liveDef(), 14); dirtyBalance = false; setMeter(ed.winrate);
-    $('statNote').textContent = 'Balanced: health set to ' + ed.hp + ' so it wins about half its fights against the roster.';
+    $('statNote').textContent = ed.hp >= C.STATS.hp.max && ed.winrate < 0.42
+      ? 'Health set to ' + ed.hp + ' (the maximum) and it’s still an underdog. Give it more damage or speed, or stronger powers.'
+      : ed.hp <= C.STATS.hp.min && ed.winrate > 0.58 ? 'Health set to ' + ed.hp + ' (the minimum) and it’s still very strong. Lower its damage or speed.'
+      : 'Balanced: health set to ' + ed.hp + ' so it wins about half its fights against the roster.';
   }
   async function test() {
     if (busy) return; busy = true; $('testBtn').disabled = true; $('edSave').disabled = true;
@@ -357,6 +383,7 @@
     }
     App.go('pick');
   }
+  const STARTERS = [['overdrive', 'shockwave', 'lightning'], ['shield', 'fury', 'giant'], ['heal', 'magnet', 'freeze'], ['spikes', 'overdrive', 'lightning'], ['shockwave', 'shield', 'freeze']];
   function open(id) {
     const c = id ? C.load().find((x) => x.id === id) : null;
     editingId = c ? c.id : null;
@@ -364,7 +391,9 @@
     ed = c ? Object.assign({}, c) : {
       color: hsv2hex(hue, 0.75, 1), face: 'classic', faceMode: 'preset', drawing: null, photo: null, look: 'none', weapon: 'sword', power: 'heavy',
       hp: C.STATS.hp.def, dmg: C.STATS.dmg.def, speed: C.STATS.speed.def, spin: C.STATS.spin.def, statsMode: 'auto', winrate: null,
+      powers: STARTERS[Math.floor(Math.random() * STARTERS.length)].map((fx) => ({ fx, name: '' })),
     };
+    if (!ed.powers) ed.powers = C.ladder(null).map((p) => ({ fx: p.fx, name: '' }));
     const hv = hex2hsv(ed.color) || { h: hue, s: 0.75, v: 1 }; ed.h = hv.h; ed.s = hv.s; ed.v = hv.v;
     photo = { img: null, cx: 0, cy: 0, size: 0, base: 0, drag: null };
     draw.undo = [];
