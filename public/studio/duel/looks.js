@@ -9,6 +9,8 @@
   function setStyle(id) {
     if (id === 'lab') { DARK = '#23324d'; INK = '#23324d'; LWK = 1.15; BALL = 'lab'; GLOWK = 0.35; }
     else if (id === 'comic') { DARK = '#111111'; INK = '#111111'; LWK = 1.9; BALL = 'comic'; GLOWK = 0; }
+    else if (id === 'toy') { DARK = '#4a2c5e'; INK = '#4a2c5e'; LWK = 1.5; BALL = 'toy'; GLOWK = 0.3; }
+    else if (id === 'fight') { DARK = '#0b0b0c'; INK = '#2a2620'; LWK = 1.1; BALL = 'fight'; GLOWK = 0.8; }
     else { DARK = '#0b0d14'; INK = '#2a2f45'; LWK = 1; BALL = 'gloss'; GLOWK = 1; }
   }
 
@@ -253,6 +255,11 @@
   };
   const FACE_IDS = Object.keys(FACES);
   // bola: color con brillo, o la foto de la cara recortada en círculo
+  function mixW(c, k) {                                           // k>0 aclara hacia blanco, k<0 oscurece hacia negro
+    if (!/^#[0-9a-f]{6}$/i.test(c)) return c;
+    const v = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)).map((x) => k > 0 ? x + (255 - x) * k : x * (1 + k));
+    return '#' + v.map((x) => Math.round(x).toString(16).padStart(2, '0')).join('');
+  }
   function drawBall(ctx, def, col, white) {
     ctx.beginPath(); ctx.arc(0, 0, R, 0, 6.283);
     const ph = def.photoImg;
@@ -273,8 +280,18 @@
       ctx.restore();
       ctx.beginPath(); ctx.arc(0, 0, R - 7, Math.PI * 1.08, Math.PI * 1.42); ctx.lineCap = 'round'; ctx.lineWidth = 4.5; ctx.strokeStyle = '#ffffffdd'; ctx.stroke();
     }
+    else if (BALL === 'toy') {                                         // vinilo brillante: degradado suave, reflejo grande y mofletes
+      const rg = ctx.createRadialGradient(-10, -12, 2, 0, 0, R * 1.05);
+      rg.addColorStop(0, mixW(col, 0.7)); rg.addColorStop(0.45, col); rg.addColorStop(1, mixW(col, -0.3)); ctx.fillStyle = rg; ctx.fill();
+      ctx.save(); ctx.translate(-10, -14); ctx.rotate(-0.55); ctx.beginPath(); ctx.ellipse(0, 0, 9, 5, 0, 0, 6.283); ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.fill(); ctx.restore();
+      ctx.fillStyle = 'rgba(255,120,160,.45)'; for (const cx of [-6, 19]) { ctx.beginPath(); ctx.ellipse(cx, 13, 4.5, 2.8, 0, 0, 6.283); ctx.fill(); }
+    } else if (BALL === 'fight') {                                     // foco cenital: luz arriba, borde oscuro abajo
+      const rg = ctx.createRadialGradient(-4, -14, 2, 0, 0, R * 1.05);
+      rg.addColorStop(0, mixW(col, 0.55)); rg.addColorStop(0.5, col); rg.addColorStop(1, mixW(col, -0.45)); ctx.fillStyle = rg; ctx.fill();
+      ctx.beginPath(); ctx.arc(0, 0, R - 3, Math.PI * 1.15, Math.PI * 1.85); ctx.lineWidth = 2.5; ctx.strokeStyle = 'rgba(255,245,214,.75)'; ctx.stroke();
+    }
     else { const rg = ctx.createRadialGradient(-8, -9, 3, 0, 0, R); rg.addColorStop(0, '#ffffffcc'); rg.addColorStop(0.35, col); rg.addColorStop(1, col); ctx.fillStyle = rg; ctx.fill(); }
-    ctx.beginPath(); ctx.arc(0, 0, R, 0, 6.283); ctx.lineWidth = BALL === 'comic' ? 4.5 : BALL === 'lab' ? 2.6 : 3; ctx.strokeStyle = DARK; ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, 0, R, 0, 6.283); ctx.lineWidth = BALL === 'comic' ? 4.5 : BALL === 'lab' ? 2.6 : BALL === 'toy' ? 3.4 : 3; ctx.strokeStyle = DARK; ctx.stroke();
   }
   function drawFace(ctx, def, eyes, a, hurt) {
     if (def.faceMode === 'photo' && def.photoImg) return;           // la foto ya es la cara

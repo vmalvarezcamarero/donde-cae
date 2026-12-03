@@ -9,6 +9,8 @@
   const FONTS = {
     lab: [['Caveat', 'fonts/caveat.woff2', '400 700'], ['IBM Plex Mono', 'fonts/plexmono-500.woff2', '500'], ['IBM Plex Mono', 'fonts/plexmono-700.woff2', '700']],
     comic: [['Bangers', 'fonts/bangers.woff2', '400'], ['Comic Neue', 'fonts/comicneue-bold.woff2', '700']],
+    fight: [['Anton', 'fonts/anton.woff2', '400'], ['Barlow Condensed', 'fonts/barlowc-600.woff2', '600'], ['Barlow Condensed', 'fonts/barlowc-800.woff2', '800']],
+    toy: [['Fredoka', 'fonts/fredoka-700.woff2', '700'], ['Nunito', 'fonts/nunito-800.woff2', '800']],
   };
   function loadFonts(id) {
     const list = FONTS[id]; if (!list || !root.FontFace || !document.fonts) return Promise.resolve();
@@ -65,6 +67,44 @@
     },
     outline() { return this.ink; },
     sfx: { sword: 'CLANG!', dagger: 'STAB!', axe: 'CHOP!', spear: 'POKE!', hammer: 'BONK!', rapier: 'ZING!', scythe: 'SHHK!', flail: 'WHAM!' },
+  };
+
+  /* =====================================================================
+     NOCHE DE COMBATE (retransmisión de boxeo)
+     ===================================================================== */
+  const FIGHT = {
+    id: 'fight', bg: '#0d0d0f', ink: '#0b0b0c', gold: '#f2b705', red: '#d62828', cream: '#f4f1ea', grey: '#9a968c', mat: '#1c1a16',
+    font(weight, size) {
+      return weight >= 900 ? '400 ' + (size * 1.04).toFixed(1) + 'px Anton, Impact, sans-serif'
+        : (weight >= 800 ? '800 ' : '600 ') + (size * 1.1).toFixed(1) + 'px "Barlow Condensed", "Arial Narrow", sans-serif';
+    },
+    color(c) {
+      const m = { '#ffd166': this.gold, '#ef476f': this.red, '#ff6b81': '#ff5a5a', '#e9ecf5': this.cream, '#ffffff': this.cream, '#aab2cc': this.grey, '#b4bbd4': this.grey, '#8b93ad': this.grey };
+      return m[c.toLowerCase()] || c;
+    },
+    outline() { return '#0b0b0c'; },
+  };
+
+  /* =====================================================================
+     CAJA DE JUGUETES (figuras de vinilo sobre un tapete)
+     ===================================================================== */
+  const TOY = {
+    id: 'toy', cream: '#fff4e6', ink: '#4a2c5e', pink: '#f2588f', blue: '#5cc4f2', felt: '#7fc8a9', peach: '#f3c6ad', grey: '#a98aa0', shadow: '#ecd3c3',
+    inkOf(c) { const l = lum(c); return l > 0.55 ? mix(c, '#4a2c5e', l > 0.75 ? 0.5 : 0.3) : c; },
+    font(weight, size) {
+      return weight >= 800 ? '700 ' + (size * 1.06).toFixed(1) + 'px Fredoka, "Arial Rounded MT Bold", sans-serif'
+        : '800 ' + size.toFixed(1) + 'px Nunito, "Arial Rounded MT Bold", sans-serif';
+    },
+    color(c, outline) {
+      const m = { '#ffd166': this.pink, '#ef476f': this.pink, '#ff6b81': this.pink, '#06d6a0': '#2fae7d', '#0b0d14': this.ink, '#e9ecf5': this.ink,
+        '#aab2cc': this.grey, '#b4bbd4': this.grey, '#8b93ad': this.grey, '#ffffff88': '#4a2c5e88', '#ffffff77': '#4a2c5e88' };
+      if (c === '#fffffe') return '#ffffff';                                          // blanco a propósito (texto sobre pastilla oscura)
+      const out = m[c.toLowerCase()] || c;
+      if (!outline && out.length === 7 && lum(out) > 0.72) return this.ink;
+      if (!outline && out.length === 7) return this.inkOf(out);
+      return out;
+    },
+    outline() { return this.ink; },
   };
 
   /* =====================================================================
@@ -146,9 +186,9 @@
     for (let gy = y - (oy % minor); gy <= y + h; gy += minor) { const mj = Math.abs(((gy - y + oy) % major + major) % major) < 0.5; ctx.strokeStyle = mj ? cMajor : cMinor; ctx.beginPath(); ctx.moveTo(x, gy); ctx.lineTo(x + w, gy); ctx.stroke(); }
   }
 
-  const THEMES = { lab: LAB, comic: COMIC };
+  const THEMES = { lab: LAB, comic: COMIC, fight: FIGHT, toy: TOY };
   root.GravleThemes = {
-    get(id) { return THEMES[id] || null; }, ids: ['neon', 'lab', 'comic'], loadFonts,
+    get(id) { return THEMES[id] || null; }, ids: ['neon', 'lab', 'comic', 'fight', 'toy'], loadFonts,
     mix, lum, rng, wobbleRect, penCircle, highlighter, tape, stamp, burst, halftone, cached, graph,
   };
 })(typeof window !== 'undefined' ? window : globalThis);
