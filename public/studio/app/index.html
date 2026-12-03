@@ -12,7 +12,7 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Inter:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="app.css?v=5">
+<link rel="stylesheet" href="app.css?v=6">
 <script defer src="https://cloud.umami.is/script.js" data-website-id="85313345-61e7-43d0-9200-e1e60b2d9753"></script>
 </head>
 <body>
@@ -105,10 +105,12 @@
     </div>
     <div class="fields">
       <label>Opening hook<input type="text" id="hookIn" maxlength="60" autocomplete="off"></label>
+      <label>Closing line<input type="text" id="ctaIn" maxlength="60" autocomplete="off"></label>
       <label>Your handle on the end card<input type="text" id="handleIn" maxlength="30" placeholder="@yourhandle" autocomplete="off"></label>
     </div>
     <div class="opts" id="opts">
-      <label class="opt"><span>Captions</span><input type="checkbox" id="optCap" checked><i></i></label>
+      <label class="opt"><span>Hype captions &amp; emojis <em class="tag gold">NEW</em></span><input type="checkbox" id="optHype" checked><i></i></label>
+      <label class="opt"><span>Fight log</span><input type="checkbox" id="optCap"><i></i></label>
       <label class="opt"><span>Hit zoom &amp; shake</span><input type="checkbox" id="optFx" checked><i></i></label>
       <label class="opt"><span>Slow-mo K.O. <em class="tag gold">EPIC</em></span><input type="checkbox" id="optSlow" checked><i></i></label>
       <label class="opt off"><span>AI voice-over <em class="tag pink">SOON</em></span><input type="checkbox" disabled><i></i></label>
@@ -272,7 +274,7 @@
 <script src="/studio/duel/sim.js"></script>
 <script src="/studio/duel/looks.js"></script>
 <script src="/studio/duel/custom.js"></script>
-<script src="app.js?v=5"></script>
-<script src="editor.js?v=5"></script>
+<script src="app.js?v=6"></script>
+<script src="editor.js?v=6"></script>
 </body>
 </html>

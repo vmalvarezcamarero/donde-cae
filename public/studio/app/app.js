@@ -185,25 +185,27 @@
   }
   document.querySelectorAll('#styles button').forEach((b) => { b.onclick = () => { state.style = b.dataset.style; state.chosen = null; renderResults(); }; });
   $('reroll').onclick = () => simulate(true);
-  $('toCustom').onclick = () => { if (!state.chosen) return; state.origin = 'fight'; state.hookPreset = ''; track('app-fight', { style: state.style, a: state.pick[0], b: state.pick[1] }); openCustom(); };
+  $('toCustom').onclick = () => { if (!state.chosen) return; state.origin = 'fight'; state.hookPreset = ''; state.ctaPreset = ''; track('app-fight', { style: state.style, a: state.pick[0], b: state.pick[1] }); openCustom(); };
 
   /* ---------------- 3 · personalizar ---------------- */
   let reloadT = 0;
   function previewUrl() {
     const q = new URLSearchParams({ embed: '1', app: '1', a: state.pick[0], b: state.pick[1], seed: String(state.chosen.seed),
       hook: $('hookIn').value.trim(), handle: $('handleIn').value.trim(),
+      cta: $('ctaIn').value.trim(), hype: $('optHype').checked ? '1' : '0',
       slowmo: $('optSlow').checked ? '1' : '0', fx: $('optFx').checked ? '1' : '0', cap: $('optCap').checked ? '1' : '0' });
     return '/studio/duel/?' + q.toString();
   }
   function reloadPreview() { $('previewFrame').src = previewUrl(); $('playBtn').hidden = false; }
   function openCustom() {
     const A = CHARACTERS[state.pick[0]].name, B = CHARACTERS[state.pick[1]].name;
+    $('ctaIn').value = state.ctaPreset || 'Who should fight next? Comment below!';
     if (state.hookPreset) { $('hookIn').value = state.hookPreset; delete $('hookIn').dataset.touched; }
     else if (!$('hookIn').dataset.touched) $('hookIn').value = A + ' or ' + B + '?';
     go('custom'); reloadPreview();
   }
-  $('hookIn').oninput = $('handleIn').oninput = (e) => { e.target.dataset.touched = '1'; clearTimeout(reloadT); reloadT = setTimeout(reloadPreview, 700); };
-  ['optCap', 'optFx', 'optSlow'].forEach((id) => { $(id).onchange = reloadPreview; });
+  $('hookIn').oninput = $('handleIn').oninput = $('ctaIn').oninput = (e) => { e.target.dataset.touched = '1'; clearTimeout(reloadT); reloadT = setTimeout(reloadPreview, 700); };
+  ['optCap', 'optFx', 'optSlow', 'optHype'].forEach((id) => { $(id).onchange = reloadPreview; });
   $('playBtn').onclick = () => { $('previewFrame').contentWindow.postMessage({ type: 'replay' }, location.origin); $('playBtn').hidden = true; };
   $('exportBtn').onclick = () => {
     $('rendering').hidden = false; $('renderBar').style.width = '0%'; $('playBtn').hidden = true;
@@ -319,6 +321,9 @@
       b.onclick = () => {
         state.pick = [m.a, m.b]; state.chosen = m.fight; state.origin = 'event';
         state.hookPreset = (label + ': ' + CHARACTERS[m.a].name + ' or ' + CHARACTERS[m.b].name + '?').slice(0, 60);
+        const list = allMatches(state.event), nx = list[list.indexOf(m) + 1];
+        state.ctaPreset = (nx && nx.a && nx.b ? 'Next: ' + CHARACTERS[nx.a].name + ' vs ' + CHARACTERS[nx.b].name + ' · Follow!'
+          : nx ? 'Who reaches the final? Follow!' : (CHARACTERS[m.winner] ? CHARACTERS[m.winner].name : 'The') + ' takes the ' + state.event.name + '!').slice(0, 60);
         track('app-event-video', { type: state.event.type }); openCustom();
       };
       f.appendChild(b);
