@@ -11,6 +11,7 @@ Juego diario de física, en inglés. Hay **10 experimentos**: Balance, Where wil
 - **Retos entre amigos:** al terminar, «Challenge a friend» comparte `gravle.app/?vs=<código>` con tu intento del reto común (A). Quien lo abre juega los mismos 5 experimentos, ve ronda a ronda lo que sacaste y al final quién gana.
 - **Jugadores de relleno: apagados** desde el 27 dic 2026 (`BOTS = "0"` en `wrangler.jsonc`). El ranking solo enseña gente real.
 - **Gus en el ranking** (`src/gus.js`): la mascota saca cada día entre 90 y 249 puntos. Va marcado como «mascot», no cuenta como jugador ni ocupa puesto. Con `GUS = "0"` en `wrangler.jsonc` se apaga. Su cara (`public/gus.png`) sale de `promo/marca.py`.
+- **Gus asomado** (`public/gus-web.js`, dibujo en `public/gus.js`): se asoma por el borde del tablero, sigue el puntero o el último toque con el ojo y suelta frases (lista `SAY`). Nunca da pistas de la respuesta. El juego le avisa con `GusWeb.on(...)`; si se quitan sus dos `<script>` de `index.html`, todo sigue igual.
 - **Vídeo de tu tirada:** «Share your fail» (`public/clip.js`) repite una ronda con `PhysleGame.theater()` y la graba en el navegador (720×1280). No se sube nada.
 - **Retos de los vídeos:** `public/videos.json` (se genera con `node scripts/videos.mjs`) guarda las rondas que quedan sin respuesta en los Shorts. `/?v=N` abre la del vídeo N.
 - **Pulso diario:** `/api/pulse?days=14` devuelve totales por día (jugadores, nuevos, que vuelven, partidas por red, retos de vídeo jugados, clips). Solo sumas, sin datos personales. Lo usa la retrospectiva diaria.

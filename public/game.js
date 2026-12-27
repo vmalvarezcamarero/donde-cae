@@ -295,7 +295,7 @@
     $('dial').hidden = r.type !== 'clock';
     if (r.type === 'clock') buildDial(r.dial);
     if (r.type === 'loop') prepLoop(r);
-    renderPips(); ready(); draw();
+    renderPips(); ready(); draw(); window.GusWeb?.on('round');
     requestAnimationFrame(fitView);
   }
   // Que se vea la escena entera y, si cabe, también el botón (o la esfera del cronómetro):
@@ -477,7 +477,7 @@
     sending = false; $('go').classList.remove('busy'); $('go').textContent = 'Watch…';
     shots[roundIdx] = { pub: round(), full: JSON.parse(JSON.stringify(res.round)), mark: mark == null ? null : JSON.parse(JSON.stringify(mark)), order: order.slice(), pts: res.pts };
     day.rounds[roundIdx] = res.round; serverPts = res.pts; lastCoins = res.coins; lastCrowd = res.crowd || null; lastVs = res.vs || null; if (res.rank) lastRank = res.rank;   // ahora sí: la ronda completa con su resultado
-    const r = round(); phase = 'playing';
+    const r = round(); phase = 'playing'; window.GusWeb?.on('drop');
     const speed = r.type === 'race' ? 0.5 : 1;
     // Torre que aguanta: no se mueve nada, así que se avisa y se acorta la espera.
     const stands = r.type === 'tower' && r.answer < 0;
@@ -673,6 +673,7 @@
     renderPips(); try { draw(); } catch (e) { console.error('Gravle draw:', e); }
     try { renderCrowd(lastCrowd, s.pts); } catch (e) { console.error('Gravle crowd:', e); }
     try { renderVsRound(lastVs, s.pts); } catch (e) { console.error('Gravle vs:', e); }
+    window.GusWeb?.on('result', s.pts);
     try { resultFx(s); } catch (e) { console.error('Gravle juice:', e); }
     $('go').focus({ preventScroll: true });
     // En pantallas bajas el resultado y el botón pueden quedar fuera: se baja hasta ellos.
