@@ -25,6 +25,7 @@ JS=r"""async([W,H,kind])=>{
  if(kind==='avatar'){const u=W/1080;paper(54*u);Gus.draw(g,540*u,1668*u,2.04*u,{...P.mira,head:[0,0,0]});ball(562*u,308*u,114*u,1);g.strokeStyle=INK;g.lineWidth=44*u;g.beginPath();g.arc(540*u,540*u,526*u,0,T);g.stroke();}
  else if(kind==='avatar-logo'){const u=W/1080;paper(54*u);ball(540*u,530*u,190*u,1);g.strokeStyle=INK;g.lineCap='round';g.lineWidth=92*u;g.beginPath();g.moveTo(270*u,820*u);g.lineTo(810*u,820*u);g.stroke();g.lineWidth=44*u;g.beginPath();g.arc(540*u,540*u,526*u,0,T);g.stroke();}
  else if(kind==='mark'){g.fillStyle=INK;g.beginPath();g.roundRect(0,0,W,H,W*.2);g.fill();g.save();g.translate(0,-W*.03);ball(W/2,H*.44,W*.19,1);g.restore();g.fillStyle='#fff';g.textAlign='center';g.font='800 '+W*.22+'px '+FD;g.fillText('PLAY',W/2,H*.88);}
+ else if(kind==='ranking'){const u=W/1080;g.beginPath();g.arc(540*u,540*u,520*u,0,T);g.fillStyle='#fff3b8';g.fill();g.save();g.clip();Gus.draw(g,540*u,1690*u,2.55*u,{...P.mira,head:[0,0,0]});g.restore();g.strokeStyle=INK;g.lineWidth=40*u;g.beginPath();g.arc(540*u,540*u,518*u,0,T);g.stroke();}
  else {const yt=kind==='yt',[x,y,w,h]=yt?[(W-1235)/2,(H-338)/2,1235,338]:[W*.25,H*.13,W*.735,338*W*.735/1235],u=h/338;   // zona que se ve en todas las pantallas
   paper(yt?40:22);if(yt){g.fillStyle='rgba(226,88,58,.55)';g.fillRect(150,0,4,H)}
   const fl=y+h-2*u;
@@ -46,6 +47,6 @@ with sync_playwright() as p:
     b=p.chromium.launch(executable_path=CHROME,args=['--no-sandbox']); cx=b.new_context(service_workers='block'); setup(cx); pg=cx.new_page(); pg.on('pageerror',lambda e:print('ERR',str(e)[:200])); pg.on('console',lambda m:print('C',m.text) if 'sin icono' in m.text else None)
     pg.goto('http://localhost:8787/',wait_until='domcontentloaded'); pg.wait_for_timeout(2500); print(pg.evaluate("[...new Set([...document.querySelectorAll('.exp[data-how]')].map(e=>e.dataset.how))].join(' ')"))
     pg.evaluate("Promise.all(['800 60px \"Bricolage Grotesque\"','700 30px Figtree','600 30px \"IBM Plex Mono\"','400 30px \"Saira Stencil One\"'].map(f=>document.fonts.load(f)))"); pg.add_script_tag(path=AQUI+'/gus.js')
-    for n,w,h,k in (('gravle-avatar',1080,1080,'avatar'),('gravle-avatar-logo',1080,1080,'avatar-logo'),('gravle-banner-youtube',2560,1440,'yt'),('gravle-banner-x',1500,500,'x'),('gravle-watermark-youtube',150,150,'mark')):
+    for n,w,h,k in (('gravle-avatar',1080,1080,'avatar'),('gravle-avatar-logo',1080,1080,'avatar-logo'),('gravle-banner-youtube',2560,1440,'yt'),('gravle-banner-x',1500,500,'x'),('gravle-watermark-youtube',150,150,'mark'),('gus',160,160,'ranking')):
         open(OUT+n+'.png','wb').write(base64.b64decode(pg.evaluate(JS,[w,h,k])))
     b.close()

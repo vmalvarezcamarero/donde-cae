@@ -7,6 +7,7 @@ import { publicRound, validPrediction, scorePoints } from '../public/scoring.js'
 import { COUNTRIES } from '../public/countries.js';
 import { WELCOME_COINS, coinsFor, findItem, priceOf, STREAK_SKINS } from '../public/shop.js';
 import { botsFor } from './bots.js';
+import { gusFor } from './gus.js';
 import { sendPushes, syncSub, vapidPublic, pushMessage } from './push.js';
 
 const MAX_ATTEMPTS = 2;          // en el futuro: +1 viendo un vídeo
@@ -667,7 +668,9 @@ async function leaderboard(req, env, url) {
     if (me) me.pos += bots.filter(b => b.score > me.score).length;
   }
   const strip = (r) => r && ({ pos: r.pos, nickname: r.nickname, country: r.country, color: r.name_color, skin: r.skin, score: r.score, days: r.days, me: r.uid === who.uid });
-  return json({ scope, from: f, to: t, country: country || null, players: count.n + bots.length, rows: all.slice(0, 100).map(strip), me: strip(me) });
+  // Gus, la mascota, viaja aparte: ni cuenta como jugador ni ocupa puesto (src/gus.js).
+  const gus = env.GUS === '0' || country ? null : gusFor(f, t, today(env));
+  return json({ scope, from: f, to: t, country: country || null, players: count.n + bots.length, rows: all.slice(0, 100).map(strip), me: strip(me), gus });
 }
 
 /* ---------------- cuenta ---------------- */
