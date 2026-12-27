@@ -8,9 +8,11 @@ import { genBounce } from './rounds5.mjs';
 export const GEN = { drop: genDrop, tower: genTower, pool: genPool, magnet: genMagnets, swing: genSwing, bounce: genBounce, race: (s, l) => genRace(s, l === 3 ? 4 : 3, 'curvas') };
 // n = número que se ve en el vídeo
 export const LIST = [
-  { n: 1, type: 'drop', seed: 9102, level: 2 },
-  { n: 2, type: 'race', seed: 9202, level: 2 },
-  { n: 3, type: 'magnet', seed: 9302, level: 3 },
+  { n: 1, type: 'drop', seed: 10929, level: 3 },
+  { n: 2, type: 'race', seed: 11803, level: 3 },
+  { n: 3, type: 'magnet', seed: 12677, level: 3 },
+  { n: 4, type: 'tower', seed: 11803, level: 3 },
+  { n: 5, type: 'swing', seed: 11840, level: 3 },
 ];
 if (process.argv[1]?.endsWith('videos.mjs')) {
   const items = LIST.map(v => ({ n: v.n, round: GEN[v.type](v.seed, v.level) }));
