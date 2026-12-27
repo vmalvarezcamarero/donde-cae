@@ -46,7 +46,7 @@ JS=r"""async([W,H,kind])=>{
 with sync_playwright() as p:
     b=p.chromium.launch(executable_path=CHROME,args=['--no-sandbox']); cx=b.new_context(service_workers='block'); setup(cx); pg=cx.new_page(); pg.on('pageerror',lambda e:print('ERR',str(e)[:200])); pg.on('console',lambda m:print('C',m.text) if 'sin icono' in m.text else None)
     pg.goto('http://localhost:8787/',wait_until='domcontentloaded'); pg.wait_for_timeout(2500); print(pg.evaluate("[...new Set([...document.querySelectorAll('.exp[data-how]')].map(e=>e.dataset.how))].join(' ')"))
-    pg.evaluate("Promise.all(['800 60px \"Bricolage Grotesque\"','700 30px Figtree','600 30px \"IBM Plex Mono\"','400 30px \"Saira Stencil One\"'].map(f=>document.fonts.load(f)))"); pg.add_script_tag(path=AQUI+'/gus.js')
+    pg.evaluate("Promise.all(['800 60px \"Bricolage Grotesque\"','700 30px Figtree','600 30px \"IBM Plex Mono\"','400 30px \"Saira Stencil One\"'].map(f=>document.fonts.load(f)))"); pg.add_script_tag(path=AQUI+'/../public/gus.js')
     for n,w,h,k in (('gravle-avatar',1080,1080,'avatar'),('gravle-avatar-logo',1080,1080,'avatar-logo'),('gravle-banner-youtube',2560,1440,'yt'),('gravle-banner-x',1500,500,'x'),('gravle-watermark-youtube',150,150,'mark'),('gus',160,160,'ranking')):
         open(OUT+n+'.png','wb').write(base64.b64decode(pg.evaluate(JS,[w,h,k])))
     b.close()

@@ -59,7 +59,7 @@ with sync_playwright() as p:
         pg.on('pageerror',lambda e:print('ERR',str(e)[:200])); pg.on('console',lambda m:print('C',m.text[:200]) if m.type=='error' and 'ERR_FAILED' not in m.text else None)
         pg.goto('http://localhost:8787/',wait_until='domcontentloaded'); pg.wait_for_timeout(2500)
         pg.evaluate("Promise.all(['800 60px \"Bricolage Grotesque\"','600 30px \"IBM Plex Mono\"','400 40px \"Saira Stencil One\"'].map(f=>document.fonts.load(f)))")
-        pg.evaluate("document.getElementById('welcome').hidden=true"); pg.add_script_tag(path=AQUI+'/gus.js'); pg.add_script_tag(path=AQUI+'/montador.js')
+        pg.evaluate("document.getElementById('welcome').hidden=true"); pg.add_script_tag(path=AQUI+'/../public/gus.js'); pg.add_script_tag(path=AQUI+'/montador.js')
         corto=v.get('corto'); ma,mb=[pg.evaluate("s=>Short.measure(s)",v[k]) for k in ('aa' if corto else 'ab')]
         vo=[voice(t.replace('Gravle','Gravel dot app'),K+f'/tmp-vo{i}.wav') for i,t in enumerate(v['l'])]; D=[len(x)/SR for x in vo]
         if corto: D+=[0]*(5-len(D))

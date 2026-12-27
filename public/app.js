@@ -41,6 +41,7 @@ function show(id) {
   window.scrollTo({ top: 0 });
   if (id === 'play') { requestAnimationFrame(() => window.PhysleGame?.fitView?.()); setTimeout(() => window.PhysleGame?.fitView?.(), 300); }   // y que se vea el botón Go si cabe
   if (id === 'home') homeEnter = true;
+  window.GusWeb?.on('page', id);
   const J = window.Juice;
   if (!J || J.reduce || prev === id) return;
   const back = PAGE[id] < PAGE[prev], dx = back ? -34 : 34;
@@ -463,6 +464,7 @@ async function showEnd(r) {
   track(isDemo ? 'lab_complete' : 'game_complete', { score: r.total, attempt: r.attempt.index || r.attempt.num, signed_in: !!user });
   const firstToday = !isDemo && !store.get('played', {})[r.day.date];
   if (!isDemo) { const played = store.get('played', {}); played[r.day.date] = Math.max(played[r.day.date] || 0, r.total); store.set('played', played); }
+  window.GusWeb?.on('end', r.total / (r.scores.length * 100));
   const max = r.scores.length * 100, nStars = starsOf(r.total, max), sn = isDemo ? 0 : streakCount(r.day.date);
   const st = { show: !isDemo, n: sn, firstToday, stars: nStars, milestone: firstToday && MILESTONES.includes(sn), ...stampOf(r) };
   $('end').querySelector('.stamp')?.remove();
