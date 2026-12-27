@@ -128,6 +128,8 @@ async function route(req, env, url) {
   let m = path.match(/^\/api\/attempt\/(\d+)\/round$/);
   if (m && method === 'POST') return playRound(req, env, Number(m[1]));
   if (path === '/api/leaderboard' && method === 'GET') return leaderboard(req, env, url);
+  if (path === '/api/pulse' && method === 'GET') return pulse(env, url);
+  if (path === '/api/hit' && method === 'POST') return hit(req, env);
   m = path.match(/^\/api\/challenge\/([0-9a-z]{1,8})$/);
   if (m && method === 'GET') return getChallenge(req, env, m[1]);
   if (path === '/api/shop/buy' && method === 'POST') return shopBuy(req, env);
@@ -143,6 +145,48 @@ async function route(req, env, url) {
     if (method === 'DELETE') return deleteMe(req, env);
   }
   throw new HttpError(404, 'Not found.');
+}
+
+/* ---------------- pulso diario (retrospectiva) ----------------
+   Contadores agregados por día: cuántas partidas llegan de cada red, cuántas veces se juega
+   cada reto de un vídeo y cuántos clips se crean. Son sumas: no guardan quién fue. La tabla
+   se crea sola la primera vez. */
+const SOURCES = new Set(['youtube', 'tiktok', 'instagram', 'x', 'reddit', 'google', 'friend', 'video', 'push', 'app', 'directory', 'other', 'direct']);
+const HITS = new Set(['visit', 'video', 'clip_ready', 'clip_share', 'challenge_share']);
+async function bump(env, kind, key) {
+  const run = () => env.DB.prepare('INSERT INTO daily_counts (date, kind, key, n) VALUES (?, ?, ?, 1) ON CONFLICT (date, kind, key) DO UPDATE SET n = n + 1').bind(today(env), kind, key).run();
+  try { await run(); } catch (e) {
+    if (!/no such table/i.test(String(e))) throw e;
+    await env.DB.prepare('CREATE TABLE IF NOT EXISTS daily_counts (date TEXT NOT NULL, kind TEXT NOT NULL, key TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (date, kind, key))').run();
+    await run();
+  }
+}
+const sourceOf = (req) => { const s = req.headers.get('x-src') || 'direct'; return SOURCES.has(s) ? s : 'other'; };
+async function hit(req, env) {
+  const b = await req.json().catch(() => ({}));
+  if (!HITS.has(b.kind)) throw new HttpError(400, 'Unknown event.');
+  const key = b.kind === 'video' ? String(Math.trunc(Number(b.key))) : sourceOf(req);
+  if (b.kind === 'video' && !/^[1-9]\d{0,3}$/.test(key)) throw new HttpError(400, 'Unknown event.');
+  await bump(env, b.kind, key);
+  return json({ ok: true });
+}
+// Resumen de los últimos días para la retrospectiva: solo totales, sin nombres ni identificadores.
+async function pulse(env, url) {
+  const days = Math.max(1, Math.min(60, Number(url.searchParams.get('days')) || 14)), to = today(env), from = addDays(to, 1 - days);
+  const { results: play } = await env.DB.prepare(
+    `WITH p AS (SELECT player, date, MAX(finished) AS fin, MAX(CASE WHEN finished = 1 THEN total END) AS best, MAX(uid IS NOT NULL) AS acc FROM attempts GROUP BY player, date),
+          f AS (SELECT player, MIN(date) AS first FROM p GROUP BY player)
+     SELECT p.date, COUNT(*) AS players, SUM(p.fin) AS finished, SUM(f.first = p.date) AS new_players, SUM(p.acc) AS with_account,
+            SUM(EXISTS (SELECT 1 FROM p q WHERE q.player = p.player AND q.date = date(p.date, '-1 day'))) AS back_from_yesterday, ROUND(AVG(p.best)) AS avg_score
+     FROM p JOIN f ON f.player = p.player WHERE p.date BETWEEN ?1 AND ?2 GROUP BY p.date ORDER BY p.date`).bind(from, to).all();
+  let counts = [];
+  try { counts = (await env.DB.prepare('SELECT date, kind, key, n FROM daily_counts WHERE date BETWEEN ? AND ? ORDER BY date, kind, n DESC').bind(from, to).all()).results; }
+  catch (e) { if (!/no such table/i.test(String(e))) throw e; }
+  const total = await env.DB.prepare('SELECT COUNT(DISTINCT player) AS players, SUM(finished) AS games FROM attempts').first();
+  const users = await env.DB.prepare('SELECT COUNT(*) AS n FROM users').first();
+  const by = Object.fromEntries(play.map(r => [r.date, { ...r, counts: {} }]));
+  for (const c of counts) { const d = by[c.date] ||= { date: c.date, players: 0, finished: 0, new_players: 0, with_account: 0, back_from_yesterday: 0, avg_score: null, counts: {} }; (d.counts[c.kind] ||= {})[c.key] = c.n; }
+  return json({ from, to, timezone: tz(env), totals: { players: total?.players || 0, games_finished: total?.games || 0, accounts: users?.n || 0 }, days: Object.values(by).sort((a, b) => (a.date < b.date ? -1 : 1)) });
 }
 
 /* ---------------- lista de espera de Gravle Studio ---------------- */
@@ -402,6 +446,7 @@ async function startAttempt(req, env) {
     try { row = await insert(); } catch (e) { row = await insert(); }   // si dos pestañas pulsan a la vez
     a = { id: row.id, num: row.num, set_id: set, round: 0, scores: [], total: 0 };
     list.push(a);
+    try { await bump(env, 'start', sourceOf(req)); } catch (e) { console.error('pulse', e); }
   }
   const rounds = day.sets[a.set_id];
   return json({
@@ -462,6 +507,7 @@ async function playRound(req, env, id) {
   let crowd = null, rank = null;
   try { crowd = await crowdStats(env, a, body.round, pts, body.prediction, r.type); } catch (e) { console.error('crowd', e); }
   if (finished) try { rank = await rankStats(env, who, a, id, total); } catch (e) { console.error('rank', e); }
+  if (finished) try { await bump(env, 'finish', sourceOf(req)); } catch (e) { console.error('pulse', e); }
   return json({ pts, round: r, total, finished: !!finished, coins, crowd, rank });
 }
 
