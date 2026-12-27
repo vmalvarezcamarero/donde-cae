@@ -9,7 +9,10 @@ Juego diario de física, en inglés. Hay **10 experimentos**: Balance, Where wil
 - **Física de los experimentos:** los cinco primeros en `scripts/rounds.mjs`, los cinco nuevos en `scripts/rounds2.mjs`.
 - **Laboratorio:** `/?lab` (o `/?demo`) deja jugar todos los experimentos (los 14 de la rotación y los 4 retirados), en cualquier nivel y tantas veces como quieras, y probar todas las canicas y estelas de la tienda. No cuenta para ranking, racha ni monedas. `node scripts/lab.mjs` regenera `public/lab/1.json`, `2.json` y `3.json` (semillas propias, sin relación con los retos diarios).
 - **Retos entre amigos:** al terminar, «Challenge a friend» comparte `gravle.app/?vs=<código>` con tu intento del reto común (A). Quien lo abre juega los mismos 5 experimentos, ve ronda a ronda lo que sacaste y al final quién gana.
-- **Jugadores de relleno:** `src/bots.js` rellena el ranking con jugadores ficticios (deterministas por fecha) hasta un objetivo diario que crece poco a poco; se retiran solos a medida que hay jugadores reales. Para apagarlos, añade la variable `BOTS = "0"` al Worker.
+- **Jugadores de relleno: apagados** desde el 27 dic 2026 (`BOTS = "0"` en `wrangler.jsonc`). El ranking solo enseña gente real.
+- **Vídeo de tu tirada:** «Share your fail» (`public/clip.js`) repite una ronda con `PhysleGame.theater()` y la graba en el navegador (720×1280). No se sube nada.
+- **Retos de los vídeos:** `public/videos.json` (se genera con `node scripts/videos.mjs`) guarda las rondas que quedan sin respuesta en los Shorts. `/?v=N` abre la del vídeo N.
+- **Primera ronda fácil:** `scripts/generate.mjs` pone siempre primero un experimento que se entiende de un vistazo.
 - **Protector de racha:** con cuenta, la racha se calcula en el servidor (vale en cualquier dispositivo). En la tienda se compran protectores (200 monedas, máximo 2) que se gastan solos si faltas un día. Necesita `migrations/0004_freezes.sql`; sin ella todo funciona igual, solo que sin protectores.
 - **Canicas de racha:** Ember (3 días), Aurora (10) y Supernova (30) no se compran: el servidor las regala al llegar a la racha (solo con cuenta) y la web lo celebra.
 - **Primera visita:** bienvenida + calentamiento de 2 rondas guiadas (`public/warmup.json`, se regenera con `node scripts/warmup.mjs`) y de ahí al reto del día. El registro se ofrece al terminar la primera partida, no antes.

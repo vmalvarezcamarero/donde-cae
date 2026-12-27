@@ -122,6 +122,7 @@
   /* ---------- estado ---------- */
   // mark: drop → x mundo; balance → posición en unidades; pool → [x,y]; tower → índice de bloque o -1 (aguanta); race → usa order
   let day, roundIdx, phase, scores, details, mark, order, anim;
+  let shots = [], stageOn = false;      // tiradas de la partida (para el clip) y modo «teatro»
   let hooks = null, attempt = null, serverPts = 0, sending = false, lastCoins = null, lastCrowd = null, lastRank = null, lastVs = null;
 
   /* ---------- juice: cámara lenta, zoom, impacto (ver juice.js) ---------- */
@@ -230,7 +231,7 @@
   }
   const DKEY = (id) => 'physle:detalles:' + id;
   function play(payload, h) {
-    hooks = h; attempt = payload.attempt; lastRank = null;
+    hooks = h; attempt = payload.attempt; lastRank = null; shots = []; stageOn = false;
     day = { ...payload.day, rounds: payload.rounds };
     ({ W, H, FLOOR, R } = day);
     roundIdx = attempt.round; scores = attempt.scores.slice();
@@ -474,6 +475,7 @@
     try { res = await hooks.submit(roundIdx, predictionOf(round())); }
     catch (e) { sending = false; $('go').classList.remove('busy'); $('go').textContent = 'Go!'; ready(); paintDial(null); hooks.error(e.message); return; }
     sending = false; $('go').classList.remove('busy'); $('go').textContent = 'Watch…';
+    shots[roundIdx] = { pub: round(), full: JSON.parse(JSON.stringify(res.round)), mark: mark == null ? null : JSON.parse(JSON.stringify(mark)), order: order.slice(), pts: res.pts };
     day.rounds[roundIdx] = res.round; serverPts = res.pts; lastCoins = res.coins; lastCrowd = res.crowd || null; lastVs = res.vs || null; if (res.rank) lastRank = res.rank;   // ahora sí: la ronda completa con su resultado
     const r = round(); phase = 'playing';
     const speed = r.type === 'race' ? 0.5 : 1;
@@ -686,19 +688,19 @@
       return;
     }
     $('play').hidden = true; phase = 'done'; syncGo();
-    hooks.done({ attempt, day, scores, details, total: scores.reduce((a, b) => a + b, 0), types: day.rounds.map(r => r.type), coins: lastCoins, rank: lastRank });
+    hooks.done({ attempt, day, scores, details, total: scores.reduce((a, b) => a + b, 0), types: day.rounds.map(r => r.type), coins: lastCoins, rank: lastRank, shots: shots.slice() });
   }
 
   /* ---------- dibujo: utilidades ---------- */
   function fit() {
     const dpr = Math.min(window.devicePixelRatio || 1, 3), w = cv.clientWidth;
-    if (!w) return;
+    if (!w || stageOn) return;
     cv.width = Math.round(w * dpr); cv.height = Math.round(w * 1.5 * dpr);
     draw();
   }
   new ResizeObserver(fit).observe(cv);
   function draw() {
-    if (!day || !cv.width || $('play').hidden || !phase) return;
+    if (!day || !cv.width || (!stageOn && $('play').hidden) || !phase) return;
     const s = cv.width / W;
     ctx.setTransform(s, 0, 0, s, 0, 0);
     ctx.clearRect(0, 0, W, H);
@@ -2976,7 +2978,64 @@
     sceneButton(STANDS_BTN[0], STANDS_BTN[1], STANDS_BTN[2], STANDS_BTN[3], mark === -1 ? '✓ It stands!' : '🧱 It stands!', mark === -1, C.good, mark === -1 ? null : 'or tap the block that lands first');
   }
 
-  window.PhysleGame = { play, fitView: () => fitView(), redraw: () => draw(), TYPE_NAME, setSkin: (look) => { skin = look || skin; draw(); }, setTrail: (look) => { trailLook = look || trailLook; },
+  /* ---------- teatro: repite una tirada fuera de la partida ----------
+     Lo usa clip.js para grabar «Comparte tu fallo» (y para montar los vídeos de promoción).
+     Dibuja en el mismo lienzo del juego, con la misma cámara lenta y los mismos golpes, pero
+     el tiempo lo marca quien llama con tick(dt). */
+  function theater(meta, shot, px = 2) {
+    if (anim) cancelAnimationFrame(anim.raf);
+    cancelAnimationFrame(camRaf); stageOn = true; sending = false;
+    day = { ...meta, rounds: [JSON.parse(JSON.stringify(shot.pub))] };
+    ({ W, H, FLOOR, R } = day);
+    cv.width = Math.round(W * px); cv.height = Math.round(H * px);
+    roundIdx = 0; scores = []; details = []; anim = null; phase = 'aim'; slowActive = false; vidaReset();
+    cam = { z: 1, x: W / 2, y: H / 2 };
+    order = (shot.order || []).slice(); mark = shot.mark; gearSel = { dir: null, fast: null };
+    if (shot.pub.type === 'loop') prepLoop(day.rounds[0]);
+    if (shot.pub.type === 'clock') { buildDial(shot.pub.dial); if (mark != null) setDialMark(mark); }
+    let dur = 0, iT = 0, slowOn = false, hitDone = false, freeze = 0, back = 0, z0 = 1, x0 = 0, y0 = 0;
+    const type = shot.pub.type, speed = type === 'race' ? 0.5 : 1, stands = type === 'tower' && shot.full.answer < 0;
+    const setCam = (k, z, x, y) => { cam.z = 1 + (z - 1) * k; cam.x = W / 2 + (x - W / 2) * k; cam.y = H / 2 + (y - H / 2) * k; };
+    return {
+      canvas: cv, type,
+      get phase() { return phase; }, get slow() { return slowActive; },
+      mark(v, ord) { mark = v; if (ord) order = ord.slice(); if (type === 'clock' && v != null) setDialMark(v); },
+      release() {
+        day.rounds[0] = JSON.parse(JSON.stringify(shot.full)); serverPts = shot.pts; phase = 'playing'; anim = { t: 0, raf: 0 };
+        const r = round();
+        try { dur = stands ? 1.6 : duration(r); } catch (e) { dur = 0.05; }
+        iT = dur; try { iT = impactT(r, dur); } catch (e) {}
+        slowOn = SLOW.has(type) && !stands && iT > 0.7; hitDone = !SLOW.has(type) || stands; anim.focus = slowOn ? focusOf(r) : null;
+        vidaReset(); JU()?.sfx.release();
+        if (type === 'spring' && r.target) JU()?.sfx.boom();
+      },
+      // Avanza dt segundos. Devuelve 'hit' en el golpe y 'end' al terminar la animación.
+      tick(dt) {
+        let ev = null;
+        if (phase === 'playing') {
+          if (freeze > 0) freeze -= dt;
+          else {
+            const inSlow = slowOn && !hitDone && anim.t >= iT - SLOW_WIN;
+            if (inSlow && !slowActive) { slowActive = true; JU()?.sfx.slow(); }
+            let nt = anim.t + dt * speed * (inSlow ? SLOW_F : 1);
+            if (!hitDone && nt >= iT) { nt = iT; hitDone = true; slowActive = false; freeze = 0.11; ev = 'hit'; JU()?.sfx.impact(POWER[type] || 0.8); }
+            anim.t = Math.min(dur, nt);
+          }
+          if (anim.focus) setCam(ease(Math.max(0, Math.min(1, (anim.t - (iT - SLOW_WIN)) / SLOW_WIN))), 1 + ZOOM, anim.focus[0], anim.focus[1]);
+          if (anim.t >= dur && freeze <= 0) { phase = 'result'; slowActive = false; back = 0; z0 = cam.z; x0 = cam.x; y0 = cam.y; ev = 'end'; }
+        } else if (phase === 'result' && z0 > 1.001) {
+          back += dt; const e = ease(Math.max(0, Math.min(1, (back - 0.5) / 0.45)));
+          cam.z = z0 + (1 - z0) * e; cam.x = x0 + (W / 2 - x0) * e; cam.y = y0 + (H / 2 - y0) * e;
+        }
+        return ev;
+      },
+      draw() { try { draw(); } catch (e) { console.error('Gravle clip:', e); } },
+      text() { const r = round(); return phase === 'result' ? (scoreRound(r) || scoreNew(r)) : null; },
+      close() { stageOn = false; phase = 'done'; anim = null; slowActive = false; cam = { z: 1, x: W / 2, y: H / 2 }; },
+    };
+  }
+
+  window.PhysleGame = { theater, play, fitView: () => fitView(), redraw: () => draw(), TYPE_NAME, setSkin: (look) => { skin = look || skin; draw(); }, setTrail: (look) => { trailLook = look || trailLook; },
     drawMarble: (g, x, y, r, look, ang, def) => { readColors(); drawSkin(g, x, y, r, look, ang, def); }, preview };
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => draw());
 })();
