@@ -700,13 +700,17 @@ async function openRank(scope) {
     data.rows.forEach(r => { if (!pod.includes(r)) list.appendChild(rankRow(r.pos, r.country, r.nickname, scope === 'week' ? r.days + (r.days === 1 ? ' day' : ' days') : '', r.score, r.me, r.color)); });
     if (data.me && !data.rows.some(r => r.me)) { me.innerHTML = ''; me.appendChild(rankRow(data.me.pos, data.me.country, data.me.nickname, '', data.me.score, true, data.me.color)); me.hidden = false; }
   }
+  if (scope !== 'countries' && data.gus) {              // Gus, en el sitio que le toca por puntos pero sin número
+    const row = gusRow(data.gus.score, data.rows, scope), below = [...list.children].find(li => Number(li.dataset.score) < data.gus.score);
+    list.insertBefore(row, below || null);
+  }
   // el resto de la lista entra escalonada después del podio
   const J = window.Juice;
   if (J && !J.reduce) [...list.children, ...(me.hidden ? [] : me.children)].forEach((li, i) => li.animate([{ opacity: 0, transform: 'translateX(24px)' }, { opacity: 1, transform: 'none' }], { duration: 320, delay: (pod.length ? 1500 : 100) + Math.min(i, 15) * 45, easing: 'cubic-bezier(.3,1.3,.5,1)', fill: 'backwards' }));
   if (!data.rows.length) {
     const li = document.createElement('li'); li.className = 'empty';
     li.textContent = scope === 'countries' ? 'No countries have scores for this period yet.' : 'Nobody has finished this challenge yet. You could be first!';
-    list.appendChild(li);
+    list.prepend(li);
   }
 }
 /* ---------- podio ----------
@@ -795,7 +799,17 @@ function rankRow(pos, cc, name, sub, score, isMe, color) {
   const nm = document.createElement('span'); nm.textContent = name; if (color) paintName(nm, color);
   li.children[2].appendChild(nm);
   if (sub) { const s = document.createElement('small'); s.textContent = sub; li.children[2].appendChild(s); }
-  li.children[3].textContent = score;
+  li.children[3].textContent = score; li.dataset.score = score;
+  return li;
+}
+// Fila de la mascota: su cara en vez del puesto y una pulla según cómo vayas.
+function gusRow(score, rows, scope) {
+  const mine = rows.find(r => r.me), when = scope === 'week' ? 'this week' : 'today';
+  const say = !mine ? 'Never been right. Beat me!' : mine.score > score ? 'You beat me ' + when + '. Lucky.' : mine.score === score ? 'A tie. I let you.' : 'Told you. I’m a genius.';
+  const li = document.createElement('li'); li.className = 'gus'; li.dataset.score = score;
+  li.innerHTML = '<img src="gus.png" alt="" width="40" height="40"><span class="nm"><span class="gname">Gus <em>mascot</em></span><small></small></span><span class="sc"></span>';
+  li.querySelector('small').textContent = '“' + say + '”';
+  li.querySelector('.sc').textContent = score;
   return li;
 }
 

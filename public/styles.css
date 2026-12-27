@@ -188,6 +188,13 @@ select { font: 500 13px var(--font-body); color: var(--ink); background: var(--p
 .ranklist .fl { font-size: 18px; line-height: 1; }
 .ranklist .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .ranklist .nm small { font-weight: 400; color: var(--ink-2); margin-left: 4px; }
+/* Gus, la mascota: su amarillo y su cara, igual en claro y en oscuro */
+.ranklist li.gus, .ranklist li.gus:nth-child(odd) { grid-template-columns: 40px 1fr auto; gap: 10px; margin: 6px 3px 8px 0; padding: 6px 10px 6px 6px; background: #ffd21f; color: #18263a; border: 2px solid #18263a; border-radius: 6px; box-shadow: 3px 3px 0 #18263a; }
+.ranklist li.gus img { width: 40px; height: 40px; display: block; }
+.ranklist li.gus .nm { white-space: normal; line-height: 1.25; }
+.ranklist li.gus .gname { font: 800 17px var(--font-display); }
+.ranklist li.gus em { font: 700 9.5px var(--font-mono); text-transform: uppercase; letter-spacing: 0.08em; color: #fff; background: #2b50b8; border-radius: 3px; padding: 2px 5px; margin-left: 4px; vertical-align: 2px; }
+.ranklist li.gus small { display: block; margin: 0; font-size: 12.5px; color: #18263a; }
 .ranklist .sc { font: 700 15px var(--font-mono); font-variant-numeric: tabular-nums; }
 .empty { padding: 18px 8px; text-align: center; color: var(--ink-2); font-size: 14px; }
 
