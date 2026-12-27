@@ -27,7 +27,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Figtree:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap">
-<link rel="stylesheet" href="styles.css?v=20261101a">
+<link rel="stylesheet" href="styles.css?v=20261227a">
 <script defer src="https://cloud.umami.is/script.js" data-website-id="85313345-61e7-43d0-9200-e1e60b2d9753"></script>
 </head>
 <body>
@@ -54,6 +54,7 @@
     <p class="wproof" id="wProof" hidden></p>
     <button class="btn wgo" id="warmGo" type="button"><span aria-hidden="true">▶</span> Try it · 20 seconds</button>
     <button class="linkbtn" id="warmSkip" type="button">Skip to today’s challenge</button>
+    <button class="linkbtn vidlink" type="button" data-videos hidden>📺 Play the challenge from the video</button>
   </section>
   <section id="warmEnd" class="panel welcome" hidden>
     <div class="dayhead"><span>Warm-up done</span><span class="badge l1">PRACTICE</span></div>
@@ -88,6 +89,7 @@
       <button class="tile t-stats" id="homeStats" type="button" hidden><span class="tic" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M6 42h36" stroke="var(--ink)" stroke-width="2.4" stroke-linecap="round"/><rect x="9" y="26" width="8" height="15" rx="1.5" fill="var(--good)" stroke="var(--ink)" stroke-width="2"/><rect x="20" y="16" width="8" height="25" rx="1.5" fill="var(--mostaza)" stroke="var(--ink)" stroke-width="2"/><rect x="31" y="8" width="8" height="33" rx="1.5" fill="var(--coral)" stroke="var(--ink)" stroke-width="2"/></svg></span><b>My stats</b><small id="statsSub">Your progress</small></button>
       <button class="tile t-how" id="homeHow" type="button" hidden><span class="tic" aria-hidden="true"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="17" fill="var(--plate)" stroke="var(--ink)" stroke-width="2.2"/><path d="M18.5 19a5.5 5.5 0 1 1 8 4.9c-1.6.8-2.5 2-2.5 3.6v1.5" fill="none" stroke="var(--ink)" stroke-width="3" stroke-linecap="round"/><circle cx="24" cy="35" r="2.2" fill="var(--coral)"/></svg></span><b>How to play</b><small>1-minute practice</small></button>
     </div>
+    <button class="linkbtn vidlink" type="button" data-videos hidden>📺 Play the challenge from the video</button>
     <button class="linkbtn challenge-link" id="homeChallenge" type="button" hidden><span aria-hidden="true">⚔️</span> Challenge a friend to beat your score</button>
     <p class="metaline"><span id="next"></span><span id="streak"></span></p>
     <p class="note" id="homeNote"></p>
@@ -195,6 +197,10 @@
       <div class="rankline" id="rankLine" hidden></div>
       <p class="note" id="endNote" style="margin-top:6px"></p>
     </div>
+    <div class="endshare">
+      <button class="btn challenge" id="challengeBtn" type="button" hidden><span aria-hidden="true">⚔️</span> Challenge a friend</button>
+      <button class="btn clipbtn" id="clipBtn" type="button" hidden><span aria-hidden="true">🎬</span> <span id="clipTxt">Share your fail</span></button>
+    </div>
     <div class="podjoin" id="endJoin" hidden>
       <svg class="pj-pod" viewBox="0 0 220 120" aria-hidden="true">
         <g class="pj-rays" stroke="var(--mostaza)" stroke-width="3" stroke-linecap="round" opacity=".7"><path d="M110 8v10M84 14l5 8M136 14l-5 8M66 30l8 5M154 30l-8 5"/></g>
@@ -228,7 +234,6 @@
     <div class="remind" id="remindCard" hidden></div>
     <div class="rows" id="rows"></div>
     <p class="earned" id="earned" hidden></p>
-    <button class="btn challenge" id="challengeBtn" type="button" hidden><span aria-hidden="true">⚔️</span> Challenge a friend</button>
     <pre class="share" id="share"></pre>
     <div class="bar">
       <button class="btn" id="shareImg" type="button" style="flex:1">Share image</button>
@@ -358,6 +363,28 @@
   <div class="dlgfoot"><button class="link" type="button" data-close>Close</button></div>
 </dialog>
 
+<!-- Vídeo de tu tirada -->
+<dialog id="clipDlg" aria-labelledby="clipTitle">
+  <h3 id="clipTitle">Share your fail</h3>
+  <p id="clipSub">A short video of your shot, ready for Shorts, TikTok, Reels or the group chat.</p>
+  <div class="cliprounds" id="clipRounds" role="group" aria-label="Pick a round"></div>
+  <div class="clipbox"><canvas id="clipCv" width="720" height="1280" aria-label="Video preview"></canvas></div>
+  <p class="clipstat" id="clipStat" role="status"></p>
+  <div class="form">
+    <button class="btn" type="button" id="clipShare" disabled>Share video</button>
+    <button class="btn ghost" type="button" id="clipSave" disabled>Save video</button>
+  </div>
+  <div class="dlgfoot"><span></span><button class="link" type="button" id="clipClose">Close</button></div>
+</dialog>
+
+<!-- Retos que salen en los vídeos -->
+<dialog id="vidDlg" aria-labelledby="vidTitle">
+  <h3 id="vidTitle">Came from a video?</h3>
+  <p>Pick the number you saw on screen and play that exact experiment.</p>
+  <div class="vidgrid" id="vidGrid"></div>
+  <div class="dlgfoot"><span></span><button class="link" type="button" data-close>Close</button></div>
+</dialog>
+
 <!-- How to play -->
 <dialog id="howDlg" aria-labelledby="howTitle">
   <div class="howhead"><span id="howIcon" aria-hidden="true"></span><h3 id="howTitle"></h3></div>
@@ -368,10 +395,11 @@
 
 <div class="toast" id="toast" role="status" hidden></div>
 
-<script src="juice.js?v=20261101a"></script>
-<script src="music.js?v=20261101a"></script>
-<script src="game.js?v=20261101a"></script>
-<script type="module" src="app.js?v=20261101a"></script>
+<script src="juice.js?v=20261227a"></script>
+<script src="music.js?v=20261227a"></script>
+<script src="game.js?v=20261227a"></script>
+<script src="clip.js?v=20261227a"></script>
+<script type="module" src="app.js?v=20261227a"></script>
 <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "17666b232ffe4c9c89b2ac10bd2f422c"}'></script><!-- End Cloudflare Web Analytics -->
 </body>
 </html>

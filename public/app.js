@@ -2,9 +2,9 @@
 // El juego en sí (dibujo y animación) está en game.js.
 import { firebaseConfig } from './firebase-config.js';
 import { COUNTRIES } from './countries.js';
-import { SKINS, TRAILS, NAME_COLORS, WELCOME_COINS, rarityOf, dailyDeal, priceOf, STREAK_SKINS } from './shop.js?v=20261101a';
-import { publicRound, validPrediction, scorePoints } from './scoring.js?v=20261101a';
-import { makeCard, makeStatsCard } from './card.js?v=20261101a';
+import { SKINS, TRAILS, NAME_COLORS, WELCOME_COINS, rarityOf, dailyDeal, priceOf, STREAK_SKINS } from './shop.js?v=20261227a';
+import { publicRound, validPrediction, scorePoints } from './scoring.js?v=20261227a';
+import { makeCard, makeStatsCard } from './card.js?v=20261227a';
 
 const $ = (id) => document.getElementById(id);
 const FB = 'https://www.gstatic.com/firebasejs/12.18.0/';
@@ -292,7 +292,7 @@ $('again').addEventListener('click', maybeGate);
 // Antes de empezar un intento sin cuenta se ofrece registrarse (una vez al día).
 let lastEndDemo = false;
 function maybeGate() {
-  if (lastEndDemo && !$('end').hidden) { startDemo(); return; }
+  if (lastEndDemo && !$('end').hidden && !lastResult?.attempt.video) { startDemo(); return; }
   const open = today?.attempts?.some(a => !a.finished);
   const key = 'guestOk:' + (today?.day?.date || '');
   // La primera partida nunca se interrumpe con el registro: se ofrece al terminarla.
@@ -468,11 +468,15 @@ async function showEnd(r) {
   if ($('endJoin')) $('endJoin').hidden = !(accountsOn && !user);
   if (accountsOn && !user && !r.attempt.demo) paintPodJoin(r);
   lastEndDemo = isDemo;
-  $('vsEnd').hidden = true; $('challengeBtn').hidden = true; renderRemind(isDemo);
+  $('vsEnd').hidden = true; $('challengeBtn').hidden = true; renderRemind(isDemo); renderClipBtn(r);
   if (isDemo) {
     $('endLabel').textContent = 'Lab · ' + LEVEL[r.day.level] + ' · ' + r.scores.length + (r.scores.length === 1 ? ' experiment' : ' experiments');
     if ($('endJoin')) $('endJoin').hidden = true;
     $('again').hidden = false; setAgain('Play again', 'New maps, same experiments');
+    if (r.attempt.video) {                               // reto de un vídeo: de aquí, al de hoy
+      $('endLabel').textContent = 'Video challenge #' + r.attempt.video; setAgain('Play today’s 5', 'New experiments every day');
+      $('share').textContent = 'Gravle · video #' + r.attempt.video + '  ' + r.total + '/100\n' + SITE; return;
+    }
     $('share').textContent = 'Gravle · lab  ' + r.total + '/' + r.scores.length * 100 + starLine(nStars) + '\n' + squares(r.scores) + '\n' + SITE + '/?lab';
     return;
   }
@@ -521,7 +525,100 @@ $('shareImg').addEventListener('click', async () => {
   } catch (e) { console.error(e); toast('Couldn’t create the image. Try “Copy result” instead.'); }
   btn.disabled = false; btn.textContent = 'Share image';
 });
-$('endHome').addEventListener('click', () => { if (lastEndDemo) { show('demoHome'); labLooks(); return; } show('home'); refresh(); });
+$('endHome').addEventListener('click', () => { if (lastEndDemo && !lastResult?.attempt.video) { show('demoHome'); labLooks(); return; } show('home'); refresh(); });
+
+/* ---------- «Share your fail»: vídeo de una tirada (clip.js) ---------- */
+let clipJob = null, clipOut = null, clipRound = 0;
+const clipShots = () => (lastResult?.shots || []).map((s, i) => (s ? { s, i } : null)).filter(Boolean);
+function renderClipBtn(r) {
+  const list = (r.shots || []).filter(Boolean), ok = !!list.length && !!window.GravleClip?.supported();
+  $('clipBtn').hidden = !ok; if (!ok) return;
+  $('clipTxt').textContent = Math.min(...list.map(s => s.pts)) < 80 ? 'Share your fail' : 'Share your best shot';
+}
+$('clipBtn').addEventListener('click', () => {
+  const list = clipShots(); if (!list.length) return;
+  // Lo gracioso es el peor fallo; si todo fue bien, la mejor tirada.
+  const worst = list.reduce((a, b) => (b.s.pts < a.s.pts ? b : a)), best = list.reduce((a, b) => (b.s.pts > a.s.pts ? b : a));
+  const first = worst.s.pts < 80 ? worst : best;
+  $('clipTitle').textContent = $('clipTxt').textContent;
+  const box = $('clipRounds'); box.innerHTML = ''; box.hidden = list.length < 2;
+  for (const { s, i } of list) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.dataset.round = i;
+    b.innerHTML = '<span class="sq ' + band(s.pts) + '"></span><span></span>'; b.lastChild.textContent = (i + 1) + ' · ' + s.pts;
+    b.setAttribute('aria-label', 'Round ' + (i + 1) + ', ' + window.PhysleGame.TYPE_NAME[s.pub.type] + ', ' + s.pts + ' points');
+    b.addEventListener('click', () => makeClip(i)); box.appendChild(b);
+  }
+  window.Juice?.ctx(); $('clipDlg').showModal(); track('clip_open'); makeClip(first.i);
+});
+async function makeClip(i) {
+  if (clipJob) { clipJob.stop(); await clipJob.done.catch(() => {}); }
+  if (!$('clipDlg').open) return;
+  clipRound = i; clipOut = null;
+  const shot = lastResult.shots[i], stat = $('clipStat'), full = lastResult.day;
+  document.querySelectorAll('#clipRounds .chip').forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.round) === i)));
+  $('clipShare').disabled = $('clipSave').disabled = true; stat.textContent = 'Recording your shot…';
+  window.Juice?.music?.muffle?.(true);
+  const job = clipJob = window.GravleClip.record($('clipCv'), full, shot, { n: full.n || 0 });
+  try {
+    const res = await job.done;
+    if (clipJob !== job || !res) return;
+    clipOut = new File([res.blob], 'gravle-' + (full.n || 'lab') + '-' + shot.pub.type + '.' + res.ext, { type: res.blob.type });
+    const can = navigator.canShare?.({ files: [clipOut] });
+    $('clipShare').hidden = !can; $('clipShare').disabled = $('clipSave').disabled = false; $('clipSave').classList.toggle('ghost', !!can);
+    stat.textContent = 'Ready! ' + (can ? 'Send it to someone who thinks they’re smarter.' : 'Save it and post it anywhere.');
+    track('clip_ready', { type: shot.pub.type, pts: shot.pts });
+  } catch (e) { console.error(e); stat.textContent = 'This browser couldn’t record the video. Try Chrome or Safari.'; }
+  finally { if (clipJob === job) { clipJob = null; window.Juice?.music?.muffle?.(false); } }
+}
+function clipText() {
+  const a = myA();
+  return 'I got ' + lastResult.shots[clipRound].pts + '/100 on this one 😅 Can you beat me? https://' + SITE + (a && !lastResult.attempt.demo ? '/?vs=' + a.code : '');
+}
+$('clipShare').addEventListener('click', async () => {
+  if (!clipOut) return; track('clip_share', { how: 'native' });
+  try { await navigator.share({ files: [clipOut], text: clipText() }); } catch (e) { if (e.name !== 'AbortError') toast('Couldn’t open the share menu. Save the video instead.'); }
+});
+$('clipSave').addEventListener('click', () => {
+  if (!clipOut) return; track('clip_share', { how: 'save' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(clipOut); a.download = clipOut.name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast('Video saved.');
+});
+$('clipClose').addEventListener('click', () => $('clipDlg').close());
+$('clipDlg').addEventListener('close', () => { clipJob?.stop(); });
+
+/* ---------- retos de los vídeos ----------
+   videos.json guarda las rondas que salen en los Shorts: quien llega desde uno juega justo esa. */
+let videos = null;
+async function loadVideos() {
+  try { videos = await (await fetch('videos.json?v=20261227a')).json(); } catch (e) { return; }
+  if (!videos?.items?.length) return;
+  document.querySelectorAll('[data-videos]').forEach(b => { b.hidden = false; b.addEventListener('click', openVideos); });
+  const grid = $('vidGrid'); grid.innerHTML = '';
+  for (const it of videos.items.slice().reverse()) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'vidcard';
+    b.innerHTML = '<b></b>' + (ICONS[it.round.type] || '').replace(/<\/svg>[\s\S]*$/, '</svg>') + '<small></small>';
+    b.firstChild.textContent = '#' + it.n; b.lastChild.textContent = window.PhysleGame.TYPE_NAME[it.round.type];
+    b.addEventListener('click', () => { $('vidDlg').close(); playVideo(it); }); grid.appendChild(b);
+  }
+  const v = Number(QS.get('v')), it = v && videos.items.find(x => x.n === v); if (it) playVideo(it);
+}
+function openVideos() { track('video_list'); $('vidDlg').showModal(); }
+function playVideo(it) {
+  track('video_play', { n: it.n });
+  if (!$('welcome').hidden) leaveWelcome('video');
+  const full = JSON.parse(JSON.stringify(it.round));
+  const st = { day: { n: 0, date: today?.day?.date || '', level: full.level || 2, W: videos.W, H: videos.H, FLOOR: videos.FLOOR, R: videos.R },
+    attempt: { id: 'vid' + Date.now(), num: 1, index: 1, round: 0, scores: [], demo: true, video: it.n }, rounds: [publicRound(full)] };
+  $('playLabel').textContent = 'Video challenge #' + it.n; show('play');
+  window.PhysleGame.play(st, {
+    submit: async (i, pred) => {
+      if (!validPrediction(full, pred, videos.W)) throw new Error('Invalid prediction.');
+      const pts = scorePoints(full, pred);
+      return { pts, round: JSON.parse(JSON.stringify(full)), total: pts, finished: true, coins: null };
+    },
+    error: (msg) => toast(msg), done: showEnd,
+  });
+}
 
 /* ---------- ranking ---------- */
 let rankScope = 'day';
@@ -1091,7 +1188,7 @@ $('demoHome').addEventListener('click', (ev) => {
 async function startDemo() {
   if (!labPick.size) return;
   let data = labData[demoLevel];
-  try { data = data || (labData[demoLevel] = await (await fetch('lab/' + demoLevel + '.json?v=20261101a')).json()); } catch (e) { toast('Couldn’t load the lab.'); return; }
+  try { data = data || (labData[demoLevel] = await (await fetch('lab/' + demoLevel + '.json?v=20261227a')).json()); } catch (e) { toast('Couldn’t load the lab.'); return; }
   let games = [...LAB_NEW, ...LAB_DAILY, ...LAB_OLD].filter(g => labPick.has(g) && data.games[g]);
   if (labShuffle) for (let i = games.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [games[i], games[j]] = [games[j], games[i]]; }
   const run = demoRun++;
@@ -1301,7 +1398,7 @@ $('warmGo').addEventListener('click', startWarmup);
 async function startWarmup() {
   track('ftue_start');
   let data;
-  try { data = await (await fetch('warmup.json?v=20261101a')).json(); } catch (e) { leaveWelcome('skipped'); show('home'); return; }
+  try { data = await (await fetch('warmup.json?v=20261227a')).json(); } catch (e) { leaveWelcome('skipped'); show('home'); return; }
   leaveWelcome('started');
   const full = data.rounds.map(r => JSON.parse(JSON.stringify(r)));
   const st = { day: { n: 0, date: today?.day?.date || '', level: 1, W: data.W, H: data.H, FLOOR: data.FLOOR, R: data.R },
@@ -1530,6 +1627,7 @@ $('stShare').addEventListener('click', async () => {
   try { await initAuth(); } catch (e) { console.error(e); }
   await refresh();
   if (!DEMO) await loadChallenge();
+  loadVideos();
   pushState();
   // Si en realidad ya jugaba (con cuenta, desde otro dispositivo), no hace falta bienvenida.
   if (FIRST && (today?.attempts?.length || today?.streak?.n) && !$('welcome').hidden) { leaveWelcome('returning'); show('home'); renderHome(); }

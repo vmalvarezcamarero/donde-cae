@@ -29,6 +29,14 @@
       return ac;
     } catch (e) { return null; }
   }
+  // Todo el sonido del juego pasa por aquí, para poder grabarlo en los clips (clip.js).
+  let bus = null;
+  function out(c) { if (!bus || bus.context !== c) { bus = c.createGain(); bus.connect(c.destination); } return bus; }
+  function tap() {
+    const c = ctx(); if (!c || !c.createMediaStreamDestination) return null;
+    const d = c.createMediaStreamDestination(); out(c).connect(d);
+    return { tracks: d.stream.getAudioTracks(), stop() { try { out(c).disconnect(d); } catch (e) {} } };
+  }
   function tone(f, dur, type = 'sine', vol = 0.15, delay = 0, f2 = 0) {
     const c = audio(); if (!c) return;
     const t = c.currentTime + delay, o = c.createOscillator(), g = c.createGain();
@@ -37,14 +45,14 @@
     g.gain.setValueAtTime(0.0001, t);
     g.gain.exponentialRampToValueAtTime(vol, t + 0.01);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + dur + 0.03);
+    o.connect(g); g.connect(out(c)); o.start(t); o.stop(t + dur + 0.03);
   }
   function hiss(dur, vol, freq, delay = 0) {
     const c = audio(); if (!c || !noise) return;
     const t = c.currentTime + delay, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
     s.buffer = noise; f.type = 'lowpass'; f.frequency.value = freq;
     g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    s.connect(f); f.connect(g); g.connect(c.destination); s.start(t); s.stop(t + dur);
+    s.connect(f); f.connect(g); g.connect(out(c)); s.start(t); s.stop(t + dur);
   }
   const semi = (n) => Math.pow(2, n / 12);
   let lastTick = 0, lastTock = 0;
@@ -250,5 +258,5 @@
     };
   }
 
-  window.Juice = { reduce, sfx, buzz, ctx, setSound, confetti, dust, sparks, shake, flash, slam, clearSlam, roll, pop, wipe, palette, get sound() { return soundOn; } };
+  window.Juice = { tap, reduce, sfx, buzz, ctx, setSound, confetti, dust, sparks, shake, flash, slam, clearSlam, roll, pop, wipe, palette, get sound() { return soundOn; } };
 })();

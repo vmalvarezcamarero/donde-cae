@@ -132,7 +132,10 @@ function buildSet(date, setId, n, lvl, games) {
     bounce: () => genBounce(seed + 20, lvl),
     cut: () => genCut(seed + 21, lvl),
   };
-  return games.map(g => make[g]());
+  // La primera ronda siempre es de las que se entienden de un vistazo (quien llega de un vídeo decide en segundos).
+  const EASY = ['drop', 'magnet', 'swing', 'race', 'tower', 'bounce', 'pulley', 'pool', 'bridge', 'loop', 'spring'];
+  const first = EASY.find(g => games.includes(g));
+  return (first ? [first, ...games.filter(g => g !== first)] : games).map(g => make[g]());
 }
 export function buildDay(date) {
   const n = dayNumber(date);
