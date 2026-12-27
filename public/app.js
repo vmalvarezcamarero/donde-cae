@@ -86,6 +86,25 @@ const AUTH_ERRORS = {
 };
 const authMsg = (e) => AUTH_ERRORS[e.code] || 'That didn’t work. Please try again.';
 
+/* ---------- de dónde llega cada visita ----------
+   Se deduce una vez por sesión (?ref=, reto de un vídeo o la web de la que viene) y viaja como
+   una etiqueta («youtube», «direct»…). El servidor solo suma contadores por día. */
+const SRC = (() => {
+  try { const k = sessionStorage.getItem('gravle:src'); if (k) return k; } catch (e) {}
+  const q = new URLSearchParams(location.search), ref = (q.get('ref') || q.get('source') || q.get('utm_source') || '').toLowerCase();
+  let h = ''; try { h = document.referrer ? new URL(document.referrer).hostname : ''; } catch (e) {}
+  const known = { youtube: 1, yt: 'youtube', tiktok: 1, instagram: 1, ig: 'instagram', x: 1, twitter: 'x', reddit: 1, push: 1, app: 1, directory: 1 };
+  let s = known[ref] === 1 ? ref : known[ref] || '';
+  if (!s && q.get('vs')) s = 'friend';
+  if (!s && q.get('v')) s = 'video';
+  if (!s && h && !h.endsWith('gravle.app')) s = /youtu/.test(h) ? 'youtube' : /tiktok/.test(h) ? 'tiktok' : /instagram/.test(h) ? 'instagram' : /(^|\.)(t\.co|x\.com|twitter\.com)$/.test(h) ? 'x' : /reddit/.test(h) ? 'reddit' : /google|bing|duckduckgo/.test(h) ? 'google' : /playlin|dles|mydles|dailydle/.test(h) ? 'directory' : 'other';
+  s = s || 'direct';
+  try { sessionStorage.setItem('gravle:src', s); sessionStorage.setItem('gravle:newvisit', '1'); } catch (e) {}
+  return s;
+})();
+function hit(kind, key) { try { fetch('/api/hit', { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json', 'x-src': SRC }, body: JSON.stringify({ kind, key }) }).catch(() => {}); } catch (e) {} }
+try { if (sessionStorage.getItem('gravle:newvisit')) { sessionStorage.removeItem('gravle:newvisit'); hit('visit'); } } catch (e) {}
+
 /* ---------- API ---------- */
 // Ninguna petición espera para siempre: a los `timeout` ms se corta y se avisa.
 // Los fallos de red llevan `retry = true` para poder reintentar sin riesgo.
@@ -93,7 +112,7 @@ const NET_MSG = 'Connection problem. Tap again to retry.';
 async function api(path, { method = 'GET', body, timeout = 10000 } = {}) {
   const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), timeout);
   try {
-    const headers = { 'x-device': device };
+    const headers = { 'x-device': device, 'x-src': SRC };
     if (body) headers['content-type'] = 'application/json';
     if (user) headers.authorization = 'Bearer ' + await Promise.race([
       user.getIdToken(),
@@ -566,7 +585,7 @@ async function makeClip(i) {
     const can = navigator.canShare?.({ files: [clipOut] });
     $('clipShare').hidden = !can; $('clipShare').disabled = $('clipSave').disabled = false; $('clipSave').classList.toggle('ghost', !!can);
     stat.textContent = 'Ready! ' + (can ? 'Send it to someone who thinks they’re smarter.' : 'Save it and post it anywhere.');
-    track('clip_ready', { type: shot.pub.type, pts: shot.pts });
+    track('clip_ready', { type: shot.pub.type, pts: shot.pts }); hit('clip_ready');
   } catch (e) { console.error(e); stat.textContent = 'This browser couldn’t record the video. Try Chrome or Safari.'; }
   finally { if (clipJob === job) { clipJob = null; window.Juice?.music?.muffle?.(false); } }
 }
@@ -575,11 +594,11 @@ function clipText() {
   return 'I got ' + lastResult.shots[clipRound].pts + '/100 on this one 😅 Can you beat me? https://' + SITE + (a && !lastResult.attempt.demo ? '/?vs=' + a.code : '');
 }
 $('clipShare').addEventListener('click', async () => {
-  if (!clipOut) return; track('clip_share', { how: 'native' });
+  if (!clipOut) return; track('clip_share', { how: 'native' }); hit('clip_share');
   try { await navigator.share({ files: [clipOut], text: clipText() }); } catch (e) { if (e.name !== 'AbortError') toast('Couldn’t open the share menu. Save the video instead.'); }
 });
 $('clipSave').addEventListener('click', () => {
-  if (!clipOut) return; track('clip_share', { how: 'save' });
+  if (!clipOut) return; track('clip_share', { how: 'save' }); hit('clip_share');
   const a = document.createElement('a'); a.href = URL.createObjectURL(clipOut); a.download = clipOut.name; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast('Video saved.');
 });
@@ -604,7 +623,7 @@ async function loadVideos() {
 }
 function openVideos() { track('video_list'); $('vidDlg').showModal(); }
 function playVideo(it) {
-  track('video_play', { n: it.n });
+  track('video_play', { n: it.n }); hit('video', it.n);
   if (!$('welcome').hidden) leaveWelcome('video');
   const full = JSON.parse(JSON.stringify(it.round));
   const st = { day: { n: 0, date: today?.day?.date || '', level: full.level || 2, W: videos.W, H: videos.H, FLOOR: videos.FLOOR, R: videos.R },
@@ -1312,7 +1331,7 @@ async function shareChallenge() {
   const a = myA(); if (!a) { toast('Finish today’s shared challenge first.'); return; }
   const url = 'https://' + SITE + '/?vs=' + a.code;
   const text = 'I scored ' + a.total + '/500 on Gravle #' + today.day.n + ' 🧪 Same 5 physics experiments. Can you beat me?';
-  track('challenge_share', { score: a.total, native: !!navigator.share });
+  track('challenge_share', { score: a.total, native: !!navigator.share }); hit('challenge_share');
   if (navigator.share) { try { await navigator.share({ title: 'Gravle challenge', text, url }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
   try { await navigator.clipboard.writeText(text + '\n' + url); toast('Challenge link copied! Send it to a friend.'); }
   catch (e) { prompt('Copy your challenge link:', url); }

@@ -12,6 +12,8 @@ Juego diario de física, en inglés. Hay **10 experimentos**: Balance, Where wil
 - **Jugadores de relleno: apagados** desde el 27 dic 2026 (`BOTS = "0"` en `wrangler.jsonc`). El ranking solo enseña gente real.
 - **Vídeo de tu tirada:** «Share your fail» (`public/clip.js`) repite una ronda con `PhysleGame.theater()` y la graba en el navegador (720×1280). No se sube nada.
 - **Retos de los vídeos:** `public/videos.json` (se genera con `node scripts/videos.mjs`) guarda las rondas que quedan sin respuesta en los Shorts. `/?v=N` abre la del vídeo N.
+- **Pulso diario:** `/api/pulse?days=14` devuelve totales por día (jugadores, nuevos, que vuelven, partidas por red, retos de vídeo jugados, clips). Solo sumas, sin datos personales. Lo usa la retrospectiva diaria.
+- **Vídeos y perfiles de promoción:** `promo/` (guiones, montador, voz e imágenes de los canales). `bash promo/setup.sh`, `npx wrangler dev --port 8787`, `python3 promo/render.py full 1` y `python3 promo/marca.py`.
 - **Primera ronda fácil:** `scripts/generate.mjs` pone siempre primero un experimento que se entiende de un vistazo.
 - **Protector de racha:** con cuenta, la racha se calcula en el servidor (vale en cualquier dispositivo). En la tienda se compran protectores (200 monedas, máximo 2) que se gastan solos si faltas un día. Necesita `migrations/0004_freezes.sql`; sin ella todo funciona igual, solo que sin protectores.
 - **Canicas de racha:** Ember (3 días), Aurora (10) y Supernova (30) no se compran: el servidor las regala al llegar a la racha (solo con cuenta) y la web lo celebra.

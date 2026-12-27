@@ -1,0 +1,84 @@
+# Monta los Shorts: python3 promo/render.py still 1,2  (hoja de capturas para revisar)
+#                    python3 promo/render.py full 1,2   (vídeo final en promo/.cache/)
+# Necesita promo/setup.sh hecho y la web en local: npx wrangler dev --port 8787
+import sys,json,base64,io,subprocess,os
+AQUI=os.path.dirname(os.path.abspath(__file__)); K=AQUI+'/.cache'; os.makedirs(K,exist_ok=True)
+import numpy as np, soundfile as sf
+from playwright.sync_api import sync_playwright
+import sherpa_onnx
+CHROME=next((c for c in ('/usr/bin/google-chrome','/usr/bin/chromium','/usr/bin/chromium-browser') if os.path.exists(c)),None)
+D=K+'/kokoro-multi-lang-v1_0/'
+TTS=sherpa_onnx.OfflineTts(sherpa_onnx.OfflineTtsConfig(model=sherpa_onnx.OfflineTtsModelConfig(kokoro=sherpa_onnx.OfflineTtsKokoroModelConfig(model=D+'model.onnx',voices=D+'voices.bin',tokens=D+'tokens.txt',data_dir=D+'espeak-ng-data',lexicon=D+'lexicon-gb-en.txt,'+D+'lexicon-us-en.txt',lang='en-gb'),num_threads=2)))
+def say(t,f,sid=26,speed=1.12):
+    a=TTS.generate(t,sid=sid,speed=speed); sf.write(f,a.samples,a.sample_rate)
+# Las tipografías de la web, desde npm (Google Fonts no siempre es accesible)
+F=K+'/fonts/node_modules/@fontsource'
+FONTS={'bri':F+'-variable/bricolage-grotesque/files/bricolage-grotesque-latin-wght-normal.woff2','fig':F+'-variable/figtree/files/figtree-latin-wght-normal.woff2','m5':F+'/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2','m6':F+'/ibm-plex-mono/files/ibm-plex-mono-latin-600-normal.woff2'}
+CSS=''.join('@font-face{font-family:"%s";font-weight:%s;src:url(http://localhost:8787/__f/%s)}'%x for x in (('Bricolage Grotesque','200 800','bri'),('Figtree','300 900','fig'),('IBM Plex Mono','500','m5'),('IBM Plex Mono','600','m6')))
+def setup(ctx):
+    def h(r):
+        u=r.request.url
+        if 'fonts.googleapis' in u: return r.fulfill(body=CSS,content_type='text/css')
+        if '/__f/' in u: return r.fulfill(path=FONTS[u.split('/')[-1]],content_type='font/woff2',headers={'access-control-allow-origin':'*'})
+        if '/api/hit' in u: return r.abort()
+        return r.continue_() if 'localhost:8787' in u else r.abort()
+    ctx.route('**/*',h)
+V=json.load(open(K+'/guiones.json')); META=dict(n=1,W=400,H=600,FLOOR=556,R=10); FPS=30; SR=48000
+only=[int(x) for x in sys.argv[2].split(',')]; stills=sys.argv[1]=='still'
+INIT="""(()=>{const rn=performance.now.bind(performance);window.__vt=null;performance.now=()=>window.__vt==null?rn():window.__vt;})();"""
+OFF="""(dur)=>{ // audio virtual: los efectos se programan en un OfflineAudioContext con nuestro reloj
+ const mk=()=>{const o=new OfflineAudioContext(2,Math.ceil(48000*dur),48000);const P=new Proxy(o,{get(t,k){if(k==='currentTime')return (window.__vt||0)/1000;if(k==='state')return 'running';if(k==='resume')return ()=>{};const v=t[k];return typeof v==='function'?v.bind(t):v;}});return [o,P]};
+ const [o,P]=mk();window.__off=o;window.AudioContext=function(){return P};}"""
+REND="""async(dur)=>{const pack=(b)=>{const a=b.getChannelData(0),f=new Int16Array(a.length);for(let i=0;i<a.length;i++)f[i]=Math.max(-1,Math.min(1,a[i]))*32767;let s='';const u=new Uint8Array(f.buffer);for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)};
+ const fx=await window.__off.startRendering();const m=new OfflineAudioContext(1,Math.ceil(48000*dur),48000);const e=Juice.music.engine(m,m.destination);let n=0;for(let t=0.02;t<dur;t+=Juice.music.S16)e.step(n++,t);const mu=await m.startRendering();return [pack(fx),pack(mu)]}"""
+def pcm(b): return np.frombuffer(base64.b64decode(b),dtype=np.int16).astype(np.float32)/32768
+def voice(txt,f):
+    say(txt,f,sid=26,speed=1.12); a,sr=sf.read(f); a=np.interp(np.arange(0,len(a),sr/SR),np.arange(len(a)),a).astype(np.float32)
+    nz=np.where(np.abs(a)>.01)[0]; a=a[max(0,nz[0]-600):nz[-1]+1500]; return a/np.max(np.abs(a))*.9
+with sync_playwright() as p:
+    b=p.chromium.launch(executable_path=CHROME,args=['--no-sandbox'])
+    for v in V:
+        if v['n'] not in only: continue
+        cx=b.new_context(viewport={'width':390,'height':844},service_workers='block'); setup(cx); cx.add_init_script(INIT); pg=cx.new_page()
+        pg.on('pageerror',lambda e:print('ERR',str(e)[:200])); pg.on('console',lambda m:print('C',m.text[:200]) if m.type=='error' and 'ERR_FAILED' not in m.text else None)
+        pg.goto('http://localhost:8787/',wait_until='domcontentloaded'); pg.wait_for_timeout(2500)
+        pg.evaluate("Promise.all(['800 60px \"Bricolage Grotesque\"','600 30px \"IBM Plex Mono\"'].map(f=>document.fonts.load(f)))")
+        pg.evaluate("document.getElementById('welcome').hidden=true"); pg.add_script_tag(path=AQUI+'/montador.js')
+        ma,mb=[pg.evaluate("s=>Short.measure(s)",v[k]) for k in 'ab']
+        vo=[voice(t.replace('Gravle','Gravel dot app'),K+f'/tmp-vo{i}.wav') for i,t in enumerate(v['l'])]; D=[len(x)/SR for x in vo]
+        step=.72; t0=.12; cd1=t0+D[0]+.1; pick=cd1+.12; rel1=max(cd1+3*step,pick+D[1]+.12); hit=rel1+(ma['hit'] or ma['end']); fail=rel1+ma['end']+.12
+        l3=fail+.4; r2=l3+D[2]+.3; cd2=r2+.35+max(0,D[3]-1.3); rel2=max(cd2+3*step,r2+.15+D[3]+.1)
+        fz=rel2+({'race':mb['end']*.34,'tower':.9,'magnet':mb['end']*.55}.get(v['key'],mb['slow']+.25)); l5=fz+.35; end=l5+D[4]+.75
+        T=dict(cd1=cd1,pick=pick,rel1=rel1,fail=fail,r2=r2,cd2=cd2,rel2=rel2,freeze=fz); ts=[t0,pick,l3,r2+.15,l5]
+        lines=[dict(t=ts[i],d=D[i],x=v['l'][i].replace('on Gravle!','on gravle.app!')) for i in range(5)]
+        cues=[dict(t=c+i*step,s='tock',a=[1.2]) for c in(cd1,cd2) for i in range(3)]+[dict(t=pick,s='pick'),dict(t=fail,s='bad'),dict(t=fail+.02,s='stamp'),dict(t=fz+.5,s='ding')]
+        mk=lambda k,o:dict(shot=v[k],opts=o,hideMark=True,cover=v.get('cover'))
+        spec=dict(n=v['n'],fails=v['n']-1,meta=META,title=v['title'],title2=v['title2'],stamp=v['stamp'],step=step,T=T,lines=lines,cues=cues,rounds=[{**mk('a',v['oa']),'pick':v['pick']},mk('b',v['ob'])])
+        N=int(end*FPS); track=np.zeros(int(end*SR)+SR,dtype=np.float32)
+        for i,x in enumerate(vo): s=int(ts[i]*SR); track[s:s+len(x)]+=x
+        env=np.array([np.sqrt(np.mean(track[int(i*SR/FPS):int((i+1)*SR/FPS)]**2)) for i in range(N)]); env=np.clip(env/.22,0,1)
+        print(v['n'],'dur %.1f'%end,{k:round(x,1) for k,x in T.items()})
+        pg.evaluate(OFF,end); pg.evaluate("s=>{window.__vt=0;Short.init(s)}",spec)
+        STEP="""([i,q,m])=>{const t=i/30;window.__vt=t*1000;Short.frame(t,1/30,m);return q?Short.cv.toDataURL('image/jpeg',q).split(',')[1]:0}"""
+        want={int(x*FPS) for x in (1.2,pick+.8,(rel1+hit)/2,hit+.02,fail+.9,r2+.12,cd2+1,fz-.1,end-.4)} if stills else None
+        out=f'{K}/gravle-short-{v["n"]:02d}-{v["key"]}.mp4'; sh=[]
+        if not stills: ff=subprocess.Popen(['ffmpeg','-v','error','-y','-f','image2pipe','-c:v','mjpeg','-r','30','-i','-','-c:v','libx264','-preset','veryfast','-crf','17','-pix_fmt','yuv420p',K+'/tmp-v.mp4'],stdin=subprocess.PIPE)
+        for i in range(N):
+            q=.93 if (not stills or i in want) else 0; r=pg.evaluate(STEP,[i,q,float(env[i])])
+            if r:
+                j=base64.b64decode(r)
+                if stills: sh.append(j)
+                else: ff.stdin.write(j)
+        if stills:
+            from PIL import Image
+            S=Image.new('RGB',(len(sh)*330,587))
+            for k,j in enumerate(sh): S.paste(Image.open(io.BytesIO(j)).resize((330,587)),(k*330,0))
+            S.save(f'{K}/capturas-{v["n"]}.png')
+        else:
+            ff.stdin.close(); ff.wait(); fx,mu=[pcm(x) for x in pg.evaluate(REND,end)]
+            n=int(end*SR); g=lambda a:np.pad(a,(0,max(0,n-len(a))))[:n]
+            e2=np.convolve(np.abs(g(track)),np.ones(4800)/4800,'same'); duck=1-.6*np.clip(e2/.08,0,1)
+            mix=g(track)*.95+g(fx)*.75+g(mu)*.30*duck; mix[-int(.3*SR):]*=np.linspace(1,0,int(.3*SR)); mix=np.tanh(mix*1.1); sf.write(K+'/tmp-a.wav',mix,SR)
+            subprocess.run(['ffmpeg','-v','error','-y','-i',K+'/tmp-v.mp4','-i',K+'/tmp-a.wav','-c:v','copy','-af','loudnorm=I=-14:TP=-1.5:LRA=11','-ar','48000','-c:a','aac','-b:a','192k','-shortest','-movflags','+faststart',out],check=True)
+        cx.close()
+    b.close()
