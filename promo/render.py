@@ -8,14 +8,20 @@ from playwright.sync_api import sync_playwright
 import sherpa_onnx
 CHROME=next((c for c in ('/usr/bin/google-chrome','/usr/bin/chromium','/usr/bin/chromium-browser') if os.path.exists(c)),None)
 D=K+'/kokoro-multi-lang-v1_0/'
-TTS=sherpa_onnx.OfflineTts(sherpa_onnx.OfflineTtsConfig(model=sherpa_onnx.OfflineTtsModelConfig(kokoro=sherpa_onnx.OfflineTtsKokoroModelConfig(model=D+'model.onnx',voices=D+'voices.bin',tokens=D+'tokens.txt',data_dir=D+'espeak-ng-data',lexicon=AQUI+'/lexico-gus.txt,'+D+'lexicon-us-en.txt,'+D+'lexicon-gb-en.txt',lang='en-us'),num_threads=2)))
-# Voz de Gus (elegida por Viti el 27 dic): la 19 de Kokoro bajada cuatro semitonos, con grano y cabeza hueca. Suena a robot viejo. TONO en semitonos.
-SID,TONO,RITMO=19,-4,1.12
+ES=os.environ.get('IDIOMA')=='es'   # IDIOMA=es python3 promo/render.py full 1  ->  versión en español
+LEX=AQUI+('/lexico-es.txt' if ES else '/lexico-gus.txt,'+D+'lexicon-us-en.txt,'+D+'lexicon-gb-en.txt')
+TTS=sherpa_onnx.OfflineTts(sherpa_onnx.OfflineTtsConfig(model=sherpa_onnx.OfflineTtsModelConfig(kokoro=sherpa_onnx.OfflineTtsKokoroModelConfig(model=D+'model.onnx',voices=D+'voices.bin',tokens=D+'tokens.txt',data_dir=D+'espeak-ng-data',lexicon=LEX,lang='es' if ES else 'en-us'),num_threads=2)))
+# Voz de Gus: la 19 de Kokoro (29 en español). El tono baja conservando el timbre, sin eco, con las
+# consonantes realzadas; el robot va en una capa aparte y ROBOT dice cuánto se oye. Así se entiende en un móvil con ruido.
+SID,TONO,RITMO,ROBOT=[float(x) if '.' in x else int(x) for x in os.environ.get('VOZ','29,-1.5,1.08,.25' if ES else '19,-1.5,1.05,.25').split(',')]
 def say(t,f):
-    t=re.sub(r'\b([A-D])\b(?=\s*[.,?!:])',lambda m:'letter'+m.group(1).lower(),t)   # A, B y C dichas como letras
-    t=re.sub(r"\b[A-Z][a-z]*'[a-z]+",lambda m:m.group().lower(),t)   # el diccionario solo conoce las contracciones en minúscula
+    if ES: t=re.sub(r'\b([A-C])\b(?=\s*[.,?!]| o )',lambda m:'letra'+m.group(1).lower(),t).replace('gravle.app','grável punto app').replace('¿','').replace('¡','')
+    else:
+        t=re.sub(r'\b([A-D])\b(?=\s*[.,?!:])',lambda m:'letter'+m.group(1).lower(),t)   # A, B y C dichas como letras
+        t=re.sub(r"\b[A-Z][a-z]*'[a-z]+",lambda m:m.group().lower(),t)   # el diccionario solo conoce las contracciones en minúscula
     a=TTS.generate(t,sid=SID,speed=RITMO); sf.write(f+'.wav',a.samples,a.sample_rate)
-    subprocess.run(['ffmpeg','-v','error','-y','-i',f+'.wav','-af',f'rubberband=pitch={2**(TONO/12):.4f},highpass=f=70,equalizer=f=180:t=q:w=1:g=2.5,equalizer=f=900:t=q:w=1.2:g=1.5,equalizer=f=3200:t=q:w=1:g=2,volume=6dB,asoftclip=type=atan:threshold=0.8,aecho=0.9:0.6:9|17:0.16|0.09','-ac','1',f],check=True)
+    af=f"rubberband=pitch={2**(TONO/12):.4f}:formant=preserved,highpass=f=95,equalizer=f=320:t=q:w=1:g=-3,equalizer=f=2800:t=q:w=1:g=4,treble=g=3:f=5500,acompressor=threshold=-20dB:ratio=3:attack=4:release=90:makeup=4dB,asplit[a][b];[b]aresample=48000,afftfilt=real='0':imag='hypot(re,im)':win_size=2048:overlap=0.75,highpass=f=200,lowpass=f=7000,volume={ROBOT}[r];[a]aresample=48000[q];[q][r]amix=inputs=2:normalize=0:duration=first,alimiter=limit=0.9"
+    subprocess.run(['ffmpeg','-v','error','-y','-i',f+'.wav','-filter_complex',af,'-ar','48000','-ac','1',f],check=True)
 # Las tipografías de la web, desde npm (Google Fonts no siempre es accesible)
 F=K+'/fonts/node_modules/@fontsource'
 FONTS={'bri':F+'-variable/bricolage-grotesque/files/bricolage-grotesque-latin-wght-normal.woff2','fig':F+'-variable/figtree/files/figtree-latin-wght-normal.woff2','sst':F+'/saira-stencil-one/files/saira-stencil-one-latin-400-normal.woff2','m5':F+'/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2','m6':F+'/ibm-plex-mono/files/ibm-plex-mono-latin-600-normal.woff2'}
@@ -28,7 +34,12 @@ def setup(ctx):
         if '/api/hit' in u: return r.abort()
         return r.continue_() if 'localhost:8787' in u else r.abort()
     ctx.route('**/*',h)
-V=json.load(open(K+'/guiones.json')); META=dict(n=1,W=400,H=600,FLOOR=556,R=10); FPS=30; SR=48000
+V=json.load(open(K+'/guiones.json'))
+if ES:
+    T_ES=json.load(open(AQUI+'/guiones-es.json')); V=[{**v,**T_ES[str(v['n'])]} for v in V if str(v['n']) in T_ES]
+# Rótulos que dibujan el montador y el propio juego, traducidos al vuelo
+ROTULOS="""(()=>{const D={'DAYS SINCE GUS WAS RIGHT':'DÍAS SIN QUE GUS ACIERTE','GUS SAYS':'GUS DICE','YOUR TURN':'TE TOCA','FINISH':'META','START':'SALIDA'},tr=s=>{s=String(s);return D[s]||s.replace(/^(\\d+),(\\d{3})$/,'$1.$2').replace(/^landed (\\d+)$/,'cae en $1').replace(/^play video #(\\d+) · free$/,'reto #$1 · gratis')},P=CanvasRenderingContext2D.prototype;for(const k of ['fillText','strokeText','measureText']){const f=P[k];P[k]=function(s,...a){return f.call(this,tr(s),...a)}}})()"""
+META=dict(n=1,W=400,H=600,FLOOR=556,R=10); FPS=30; SR=48000
 only=[int(x) for x in sys.argv[2].split(',')]; stills=sys.argv[1]=='still'
 INIT="""(()=>{const rn=performance.now.bind(performance);window.__vt=null;performance.now=()=>window.__vt==null?rn():window.__vt;})();"""
 OFF="""(dur)=>{ // audio virtual: los efectos se programan en un OfflineAudioContext con nuestro reloj
@@ -44,7 +55,7 @@ with sync_playwright() as p:
     b=p.chromium.launch(executable_path=CHROME,args=['--no-sandbox'])
     for v in V:
         if v['n'] not in only: continue
-        cx=b.new_context(viewport={'width':390,'height':844},service_workers='block'); setup(cx); cx.add_init_script(INIT); pg=cx.new_page()
+        cx=b.new_context(viewport={'width':390,'height':844},service_workers='block'); setup(cx); cx.add_init_script(INIT+(ROTULOS if ES else '')); pg=cx.new_page()
         pg.on('pageerror',lambda e:print('ERR',str(e)[:200])); pg.on('console',lambda m:print('C',m.text[:200]) if m.type=='error' and 'ERR_FAILED' not in m.text else None)
         pg.goto('http://localhost:8787/',wait_until='domcontentloaded'); pg.wait_for_timeout(2500)
         pg.evaluate("Promise.all(['800 60px \"Bricolage Grotesque\"','600 30px \"IBM Plex Mono\"','400 40px \"Saira Stencil One\"'].map(f=>document.fonts.load(f)))")
@@ -70,7 +81,7 @@ with sync_playwright() as p:
         pg.evaluate(OFF,end); pg.evaluate("s=>{window.__vt=0;Short.init(s)}",spec)
         STEP="""([i,q,m])=>{const t=i/30;window.__vt=t*1000;Short.frame(t,1/30,m);return q?Short.cv.toDataURL('image/jpeg',q).split(',')[1]:0}"""
         want={int(x*FPS) for x in (1.2,pick+.8,(rel1+hit)/2,hit+.02,fail+.9,r2+.12,cd2+1,fz-.1,end-.4)} if stills else None
-        out=f'{K}/gravle-short-{v["n"]:02d}-{v["key"]}.mp4'; sh=[]
+        out=f'{K}/gravle-short-{v["n"]:02d}-{v["key"]}{"-es" if ES else ""}.mp4'; sh=[]
         if not stills: ff=subprocess.Popen(['ffmpeg','-v','error','-y','-f','image2pipe','-c:v','mjpeg','-r','30','-i','-','-c:v','libx264','-preset','veryfast','-crf','17','-pix_fmt','yuv420p',K+'/tmp-v.mp4'],stdin=subprocess.PIPE)
         for i in range(N):
             q=.93 if (not stills or i in want) else 0; r=pg.evaluate(STEP,[i,q,float(env[i])])
@@ -86,8 +97,8 @@ with sync_playwright() as p:
         else:
             ff.stdin.close(); ff.wait(); fx,mu=[pcm(x) for x in pg.evaluate(REND,end)]
             n=int(end*SR); g=lambda a:np.pad(a,(0,max(0,n-len(a))))[:n]
-            e2=np.convolve(np.abs(g(track)),np.ones(4800)/4800,'same'); duck=1-.6*np.clip(e2/.08,0,1)
-            mix=g(track)*.95+g(fx)*.75+g(mu)*.30*duck; mix[-int(.3*SR):]*=np.linspace(1,0,int(.3*SR)); mix=np.tanh(mix*1.1); sf.write(K+'/tmp-a.wav',mix,SR)
+            e2=np.convolve(np.abs(g(track)),np.ones(4800)/4800,'same'); duck=1-.75*np.clip(e2/.05,0,1)
+            mix=g(track)*.95+g(fx)*.75*(1-.35*np.clip(e2/.05,0,1))+g(mu)*.30*duck; mix[-int(.3*SR):]*=np.linspace(1,0,int(.3*SR)); mix=np.tanh(mix*1.1); sf.write(K+'/tmp-a.wav',mix,SR)
             subprocess.run(['ffmpeg','-v','error','-y','-i',K+'/tmp-v.mp4','-i',K+'/tmp-a.wav','-c:v','copy','-af','loudnorm=I=-14:TP=-1.5:LRA=11','-ar','48000','-c:a','aac','-b:a','192k','-shortest','-movflags','+faststart',out],check=True)
         cx.close()
     b.close()
