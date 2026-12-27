@@ -13,6 +13,11 @@ export const LIST = [
   { n: 3, type: 'magnet', seed: 12677, level: 3 },
   { n: 4, type: 'tower', seed: 11803, level: 3 },
   { n: 5, type: 'swing', seed: 11840, level: 3 },
+  { n: 6, type: 'drop', seed: 13043, level: 3 },
+  { n: 7, type: 'race', seed: 13032, level: 3 },
+  { n: 8, type: 'magnet', seed: 14049, level: 3 },
+  { n: 9, type: 'tower', seed: 14063, level: 3 },
+  { n: 10, type: 'swing', seed: 14000, level: 3 },
 ];
 if (process.argv[1]?.endsWith('videos.mjs')) {
   const items = LIST.map(v => ({ n: v.n, round: GEN[v.type](v.seed, v.level) }));
