@@ -1,20 +1,25 @@
 # Monta los Shorts: python3 promo/render.py still 1,2  (hoja de capturas para revisar)
 #                    python3 promo/render.py full 1,2   (vídeo final en promo/.cache/)
 # Necesita promo/setup.sh hecho y la web en local: npx wrangler dev --port 8787
-import sys,json,base64,io,subprocess,os
+import sys,json,base64,io,subprocess,os,re
 AQUI=os.path.dirname(os.path.abspath(__file__)); K=AQUI+'/.cache'; os.makedirs(K,exist_ok=True)
 import numpy as np, soundfile as sf
 from playwright.sync_api import sync_playwright
 import sherpa_onnx
 CHROME=next((c for c in ('/usr/bin/google-chrome','/usr/bin/chromium','/usr/bin/chromium-browser') if os.path.exists(c)),None)
 D=K+'/kokoro-multi-lang-v1_0/'
-TTS=sherpa_onnx.OfflineTts(sherpa_onnx.OfflineTtsConfig(model=sherpa_onnx.OfflineTtsModelConfig(kokoro=sherpa_onnx.OfflineTtsKokoroModelConfig(model=D+'model.onnx',voices=D+'voices.bin',tokens=D+'tokens.txt',data_dir=D+'espeak-ng-data',lexicon=D+'lexicon-gb-en.txt,'+D+'lexicon-us-en.txt',lang='en-gb'),num_threads=2)))
-def say(t,f,sid=26,speed=1.12):
-    a=TTS.generate(t,sid=sid,speed=speed); sf.write(f,a.samples,a.sample_rate)
+TTS=sherpa_onnx.OfflineTts(sherpa_onnx.OfflineTtsConfig(model=sherpa_onnx.OfflineTtsModelConfig(kokoro=sherpa_onnx.OfflineTtsKokoroModelConfig(model=D+'model.onnx',voices=D+'voices.bin',tokens=D+'tokens.txt',data_dir=D+'espeak-ng-data',lexicon=AQUI+'/lexico-gus.txt,'+D+'lexicon-us-en.txt,'+D+'lexicon-gb-en.txt',lang='en-us'),num_threads=2)))
+# Voz de Gus (elegida por Viti el 27 dic): la 19 de Kokoro bajada cuatro semitonos, con grano y cabeza hueca. Suena a robot viejo. TONO en semitonos.
+SID,TONO,RITMO=19,-4,1.12
+def say(t,f):
+    t=re.sub(r'\b([A-D])\b(?=\s*[.,?!:])',lambda m:'letter'+m.group(1).lower(),t)   # A, B y C dichas como letras
+    t=re.sub(r"\b[A-Z][a-z]*'[a-z]+",lambda m:m.group().lower(),t)   # el diccionario solo conoce las contracciones en minúscula
+    a=TTS.generate(t,sid=SID,speed=RITMO); sf.write(f+'.wav',a.samples,a.sample_rate)
+    subprocess.run(['ffmpeg','-v','error','-y','-i',f+'.wav','-af',f'rubberband=pitch={2**(TONO/12):.4f},highpass=f=70,equalizer=f=180:t=q:w=1:g=2.5,equalizer=f=900:t=q:w=1.2:g=1.5,equalizer=f=3200:t=q:w=1:g=2,volume=6dB,asoftclip=type=atan:threshold=0.8,aecho=0.9:0.6:9|17:0.16|0.09','-ac','1',f],check=True)
 # Las tipografías de la web, desde npm (Google Fonts no siempre es accesible)
 F=K+'/fonts/node_modules/@fontsource'
-FONTS={'bri':F+'-variable/bricolage-grotesque/files/bricolage-grotesque-latin-wght-normal.woff2','fig':F+'-variable/figtree/files/figtree-latin-wght-normal.woff2','m5':F+'/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2','m6':F+'/ibm-plex-mono/files/ibm-plex-mono-latin-600-normal.woff2'}
-CSS=''.join('@font-face{font-family:"%s";font-weight:%s;src:url(http://localhost:8787/__f/%s)}'%x for x in (('Bricolage Grotesque','200 800','bri'),('Figtree','300 900','fig'),('IBM Plex Mono','500','m5'),('IBM Plex Mono','600','m6')))
+FONTS={'bri':F+'-variable/bricolage-grotesque/files/bricolage-grotesque-latin-wght-normal.woff2','fig':F+'-variable/figtree/files/figtree-latin-wght-normal.woff2','sst':F+'/saira-stencil-one/files/saira-stencil-one-latin-400-normal.woff2','m5':F+'/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2','m6':F+'/ibm-plex-mono/files/ibm-plex-mono-latin-600-normal.woff2'}
+CSS=''.join('@font-face{font-family:"%s";font-weight:%s;src:url(http://localhost:8787/__f/%s)}'%x for x in (('Bricolage Grotesque','200 800','bri'),('Figtree','300 900','fig'),('IBM Plex Mono','500','m5'),('IBM Plex Mono','600','m6'),('Saira Stencil One','400','sst')))
 def setup(ctx):
     def h(r):
         u=r.request.url
@@ -33,7 +38,7 @@ REND="""async(dur)=>{const pack=(b)=>{const a=b.getChannelData(0),f=new Int16Arr
  const fx=await window.__off.startRendering();const m=new OfflineAudioContext(1,Math.ceil(48000*dur),48000);const e=Juice.music.engine(m,m.destination);let n=0;for(let t=0.02;t<dur;t+=Juice.music.S16)e.step(n++,t);const mu=await m.startRendering();return [pack(fx),pack(mu)]}"""
 def pcm(b): return np.frombuffer(base64.b64decode(b),dtype=np.int16).astype(np.float32)/32768
 def voice(txt,f):
-    say(txt,f,sid=26,speed=1.12); a,sr=sf.read(f); a=np.interp(np.arange(0,len(a),sr/SR),np.arange(len(a)),a).astype(np.float32)
+    say(txt,f); a,sr=sf.read(f); a=np.interp(np.arange(0,len(a),sr/SR),np.arange(len(a)),a).astype(np.float32)
     nz=np.where(np.abs(a)>.01)[0]; a=a[max(0,nz[0]-600):nz[-1]+1500]; return a/np.max(np.abs(a))*.9
 with sync_playwright() as p:
     b=p.chromium.launch(executable_path=CHROME,args=['--no-sandbox'])
@@ -42,8 +47,8 @@ with sync_playwright() as p:
         cx=b.new_context(viewport={'width':390,'height':844},service_workers='block'); setup(cx); cx.add_init_script(INIT); pg=cx.new_page()
         pg.on('pageerror',lambda e:print('ERR',str(e)[:200])); pg.on('console',lambda m:print('C',m.text[:200]) if m.type=='error' and 'ERR_FAILED' not in m.text else None)
         pg.goto('http://localhost:8787/',wait_until='domcontentloaded'); pg.wait_for_timeout(2500)
-        pg.evaluate("Promise.all(['800 60px \"Bricolage Grotesque\"','600 30px \"IBM Plex Mono\"'].map(f=>document.fonts.load(f)))")
-        pg.evaluate("document.getElementById('welcome').hidden=true"); pg.add_script_tag(path=AQUI+'/montador.js')
+        pg.evaluate("Promise.all(['800 60px \"Bricolage Grotesque\"','600 30px \"IBM Plex Mono\"','400 40px \"Saira Stencil One\"'].map(f=>document.fonts.load(f)))")
+        pg.evaluate("document.getElementById('welcome').hidden=true"); pg.add_script_tag(path=AQUI+'/gus.js'); pg.add_script_tag(path=AQUI+'/montador.js')
         ma,mb=[pg.evaluate("s=>Short.measure(s)",v[k]) for k in 'ab']
         vo=[voice(t.replace('Gravle','Gravel dot app'),K+f'/tmp-vo{i}.wav') for i,t in enumerate(v['l'])]; D=[len(x)/SR for x in vo]
         step=.72; t0=.12; cd1=t0+D[0]+.1; pick=cd1+.12; rel1=max(cd1+3*step,pick+D[1]+.12); hit=rel1+(ma['hit'] or ma['end']); fail=rel1+ma['end']+.12
@@ -52,8 +57,12 @@ with sync_playwright() as p:
         T=dict(cd1=cd1,pick=pick,rel1=rel1,fail=fail,r2=r2,cd2=cd2,rel2=rel2,freeze=fz); ts=[t0,pick,l3,r2+.15,l5]
         lines=[dict(t=ts[i],d=D[i],x=v['l'][i].replace('on Gravle!','on gravle.app!')) for i in range(5)]
         cues=[dict(t=c+i*step,s='tock',a=[1.2]) for c in(cd1,cd2) for i in range(3)]+[dict(t=pick,s='pick'),dict(t=fail,s='bad'),dict(t=fail+.02,s='stamp'),dict(t=fz+.5,s='ding')]
+        rh=rel1+(ma['hit'] or ma['end']); apuesta={1:'bet',2:'simple',3:'trust',4:'told',5:'bet'}.get(v['n'],'bet')
+        acts=[[0,'hook'],[pick,apuesta,'miente'],[pick+D[1]+.05,'cross' if rel1-pick-D[1]>.7 else apuesta],[rel1,'watch'],[rh,'shock']]+([[l3-.1,'blame'],[l3+D[2]+.05,'nojaw']] if v['lose']=='nojaw' else [[l3-.12,v['lose']]])
+        acts+=[[r2,'talk']]+[[cd2+i*step,p] for i,p in enumerate(('three','two','one'))]+[[rel2,'watch'],[fz+.1,'you'],[l5+D[4]*.45,'hook']]
+        cues.append(dict(t=l3+D[2]+.05 if v['lose']=='nojaw' else l3-.05,s='clank'))
         mk=lambda k,o:dict(shot=v[k],opts=o,hideMark=True,cover=v.get('cover'))
-        spec=dict(n=v['n'],fails=v['n']-1,meta=META,title=v['title'],title2=v['title2'],stamp=v['stamp'],step=step,T=T,lines=lines,cues=cues,rounds=[{**mk('a',v['oa']),'pick':v['pick']},mk('b',v['ob'])])
+        spec=dict(n=v['n'],days=10957+v['n'],tapes=min(4,v['n']-1),acts=acts,meta=META,title=v['title'],title2=v['title2'],stamp=v['stamp'],step=step,T=T,lines=lines,cues=cues,rounds=[{**mk('a',v['oa']),'pick':v['pick']},mk('b',v['ob'])])
         N=int(end*FPS); track=np.zeros(int(end*SR)+SR,dtype=np.float32)
         for i,x in enumerate(vo): s=int(ts[i]*SR); track[s:s+len(x)]+=x
         env=np.array([np.sqrt(np.mean(track[int(i*SR/FPS):int((i+1)*SR/FPS)]**2)) for i in range(N)]); env=np.clip(env/.22,0,1)
