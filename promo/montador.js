@@ -40,11 +40,11 @@ window.Short = (() => {
   function load(i) { if (th) th.close(); th = PhysleGame.theater(S.meta, S.rounds[i].shot, 1.8); th.mark(null, []); froze = false; }
   function measure(shot) { const h = PhysleGame.theater(S?.meta || { n: 1, W: 400, H: 600, FLOOR: 556, R: 10 }, shot, 0.3); h.release(); let k = 0, hit = 0, slow = 0; for (; k < 3000; k++) { const e = h.tick(1 / 30); if (h.slow && !slow) slow = k / 30; if (e === 'hit') hit = k / 30; if (e === 'end') break; } h.close(); return { end: k / 30, hit, slow }; }
   function frame(t, dt, mouth) {
-    const T = S.T, two = t >= T.r2; if (two && stage === 0) { stage = 1; load(1); Juice.sfx.wipe(); }
+    const T = S.T, two = !S.corto && t >= T.r2; if (two && stage === 0) { stage = 1; load(1); Juice.sfx.wipe(); }
     const R = S.rounds[stage], st = stage ? { t0: T.r2, pick: null } : { t0: -0.2, pick: S.rounds[0].pick, tPick: T.pick };
-    const rel = stage ? T.rel2 : T.rel1; shake = Math.max(0, shake - dt * 3);
+    const fin = stage || S.corto; /* corto: una sola ronda, congelada antes de la respuesta */ const rel = stage ? T.rel2 : T.rel1; shake = Math.max(0, shake - dt * 3);
     if (th.phase === 'aim' && t >= rel) { th.mark(R.hideMark ? null : R.shot.mark, R.shot.order); th.release(); }
-    if (stage && t >= T.freeze && !froze) { froze = true; Juice.sfx.clank(); shake = 0.7; }
+    if (fin && t >= T.freeze && !froze) { froze = true; Juice.sfx.clank(); shake = 0.7; }
     if (!froze) { const e = th.tick(dt); if (e === 'hit') shake = 1; } th.draw();
     for (const c of S.cues) if (!c.done && t >= c.t) { c.done = 1; Juice.sfx[c.s](...(c.a || [])); }
     g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.fillStyle = YEL; g.fillRect(0, 0, CW, CH);
@@ -69,7 +69,7 @@ window.Short = (() => {
     // sello
     const stamp = (txt, col, t0, y, size = 104) => { const k = back((t - t0) / 0.28); if (t < t0) return; g.save(); g.translate(SX + SW / 2, y); g.rotate(-0.08); g.scale(2 - Math.min(1, k) * 1, 2 - Math.min(1, k) * 1); g.globalAlpha = cl((t - t0) / 0.1); g.font = '800 ' + size + 'px ' + FD; const w = g.measureText(txt).width + 70, h = size * 1.4; g.fillStyle = INK; g.fillRect(-w / 2 + 10, -h / 2 + 10, w, h); g.fillStyle = col; g.fillRect(-w / 2, -h / 2, w, h); g.lineWidth = 6; g.strokeStyle = INK; g.strokeRect(-w / 2, -h / 2, w, h); g.fillStyle = col === YEL ? INK : '#fff'; g.fillText(txt, 0, size * 0.36); g.restore(); };
     if (!stage && failed) stamp(S.stamp, RED, T.fail, SY + 150, 116);
-    if (stage && t >= T.freeze) {
+    if (fin && t >= T.freeze) {
       const k = out((t - T.freeze) / 0.2); g.fillStyle = 'rgba(19,35,58,' + 0.6 * k + ')'; g.fillRect(SX, SY, SW, SH);
       stamp('YOUR TURN', CORAL, T.freeze + 0.08, SY + SH * 0.34, 104);
       const q = back((t - T.freeze - 0.45) / 0.3); if (q > 0) { g.save(); g.translate(SX + SW / 2, SY + SH * 0.62); g.scale(q, q); g.fillStyle = '#fff'; rr(-285, -112, 570, 224, 18); g.fill(); g.lineWidth = 6; g.strokeStyle = INK; g.stroke(); g.fillStyle = INK; g.font = '800 88px ' + FD; g.fillText('gravle.app', 0, 0); g.font = '600 34px ' + FM; g.fillStyle = CORAL; g.fillText('play video #' + S.n + ' · free', 0, 62); g.restore(); }

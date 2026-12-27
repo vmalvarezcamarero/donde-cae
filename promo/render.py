@@ -60,27 +60,31 @@ with sync_playwright() as p:
         pg.goto('http://localhost:8787/',wait_until='domcontentloaded'); pg.wait_for_timeout(2500)
         pg.evaluate("Promise.all(['800 60px \"Bricolage Grotesque\"','600 30px \"IBM Plex Mono\"','400 40px \"Saira Stencil One\"'].map(f=>document.fonts.load(f)))")
         pg.evaluate("document.getElementById('welcome').hidden=true"); pg.add_script_tag(path=AQUI+'/gus.js'); pg.add_script_tag(path=AQUI+'/montador.js')
-        ma,mb=[pg.evaluate("s=>Short.measure(s)",v[k]) for k in 'ab']
+        corto=v.get('corto'); ma,mb=[pg.evaluate("s=>Short.measure(s)",v[k]) for k in ('aa' if corto else 'ab')]
         vo=[voice(t.replace('Gravle','Gravel dot app'),K+f'/tmp-vo{i}.wav') for i,t in enumerate(v['l'])]; D=[len(x)/SR for x in vo]
+        if corto: D+=[0]*(5-len(D))
         step=.72; t0=.12; cd1=t0+D[0]+.1; pick=cd1+.12; rel1=max(cd1+3*step,pick+D[1]+.12); hit=rel1+(ma['hit'] or ma['end']); fail=rel1+ma['end']+.12
         l3=fail+.4; r2=l3+D[2]+.3; cd2=r2+.35+max(0,D[3]-1.3); rel2=max(cd2+3*step,r2+.15+D[3]+.1)
         fz=rel2+({'race':mb['end']*.34,'tower':.9,'magnet':mb['end']*.55}.get(v['key'],mb['slow']+.25)); l5=fz+.35; end=l5+D[4]+.75
-        T=dict(cd1=cd1,pick=pick,rel1=rel1,fail=fail,r2=r2,cd2=cd2,rel2=rel2,freeze=fz); ts=[t0,pick,l3,r2+.15,l5]
-        lines=[dict(t=ts[i],d=D[i],x=v['l'][i].replace('on Gravle!','on gravle.app!')) for i in range(5)]
-        cues=[dict(t=c+i*step,s='tock',a=[1.2]) for c in(cd1,cd2) for i in range(3)]+[dict(t=pick,s='pick'),dict(t=fail,s='bad'),dict(t=fail+.02,s='stamp'),dict(t=fz+.5,s='ding')]
-        rh=rel1+(ma['hit'] or ma['end']); apuesta={1:'bet',2:'simple',3:'trust',4:'told',5:'bet'}.get(v['n'],'bet')
-        acts=[[0,'hook'],[pick,apuesta,'miente'],[pick+D[1]+.05,'cross' if rel1-pick-D[1]>.7 else apuesta],[rel1,'watch'],[rh,'shock']]+([[l3-.1,'blame'],[l3+D[2]+.05,'nojaw']] if v['lose']=='nojaw' else [[l3-.12,v['lose']]])
-        acts+=[[r2,'talk']]+[[cd2+i*step,p] for i,p in enumerate(('three','two','one'))]+[[rel2,'watch'],[fz+.1,'you'],[l5+D[4]*.45,'hook']]
-        cues.append(dict(t=l3+D[2]+.05 if v['lose']=='nojaw' else l3-.05,s='clank'))
+        if corto:   # una ronda: gancho, apuesta de Gus, cuenta atrás, caída y corte justo antes de la respuesta
+            NO=1e9; fz=rel1+({'race':ma['end']*.34,'tower':.9,'magnet':ma['end']*.4}.get(v['key'],ma['slow']+.25)); l5=fz+.3; end=l5+D[2]+.6; fail=r2=cd2=rel2=l3=NO
+        T=dict(cd1=cd1,pick=pick,rel1=rel1,fail=fail,r2=r2,cd2=cd2,rel2=rel2,freeze=fz); ts=[t0,pick,l5] if corto else [t0,pick,l3,r2+.15,l5]
+        lines=[dict(t=ts[i],d=D[i],x=v['l'][i].replace('on Gravle!','on gravle.app!')) for i in range(len(ts))]
+        cues=[dict(t=c+i*step,s='tock',a=[1.2]) for c in((cd1,) if corto else (cd1,cd2)) for i in range(3)]+[dict(t=pick,s='pick'),dict(t=fz+.5,s='ding')]+([] if corto else [dict(t=fail,s='bad'),dict(t=fail+.02,s='stamp')])
+        if not corto: rh=rel1+(ma['hit'] or ma['end']); apuesta={1:'bet',2:'simple',3:'trust',4:'told',5:'bet'}.get(v['n'],'bet')
+        if not corto: acts=[[0,'hook'],[pick,apuesta,'miente'],[pick+D[1]+.05,'cross' if rel1-pick-D[1]>.7 else apuesta],[rel1,'watch'],[rh,'shock']]+([[l3-.1,'blame'],[l3+D[2]+.05,'nojaw']] if v['lose']=='nojaw' else [[l3-.12,v['lose']]])
+        if not corto: acts+=[[r2,'talk']]+[[cd2+i*step,p] for i,p in enumerate(('three','two','one'))]+[[rel2,'watch'],[fz+.1,'you'],[l5+D[4]*.45,'hook']]
+        if corto: acts=[[0,'hook'],[pick,v.get('pose','bet'),'miente'],[pick+D[1]+.05,'cross'],[rel1,'watch'],[fz+.1,'you'],[l5+D[2]*.5,'hook']]
+        else: cues.append(dict(t=l3+D[2]+.05 if v['lose']=='nojaw' else l3-.05,s='clank'))
         mk=lambda k,o:dict(shot=v[k],opts=o,hideMark=True,cover=v.get('cover'))
-        spec=dict(n=v['n'],days=10957+v['n'],tapes=min(4,v['n']-1),acts=acts,meta=META,title=v['title'],title2=v['title2'],stamp=v['stamp'],step=step,T=T,lines=lines,cues=cues,rounds=[{**mk('a',v['oa']),'pick':v['pick']},mk('b',v['ob'])])
+        spec=dict(n=v['n'],days=10957+v['n'],tapes=min(4,v['n']-1),acts=acts,meta=META,title=v['title'],title2=v.get('title2',''),stamp=v.get('stamp',''),corto=bool(corto),step=step,T=T,lines=lines,cues=cues,rounds=[{**mk('a',v['oa']),'pick':v['pick']}]+([] if corto else [mk('b',v['ob'])]))
         N=int(end*FPS); track=np.zeros(int(end*SR)+SR,dtype=np.float32)
         for i,x in enumerate(vo): s=int(ts[i]*SR); track[s:s+len(x)]+=x
         env=np.array([np.sqrt(np.mean(track[int(i*SR/FPS):int((i+1)*SR/FPS)]**2)) for i in range(N)]); env=np.clip(env/.22,0,1)
-        print(v['n'],'dur %.1f'%end,{k:round(x,1) for k,x in T.items()})
+        print(v['n'],'dur %.1f'%end,{k:round(x,1) for k,x in T.items() if x<1e8})
         pg.evaluate(OFF,end); pg.evaluate("s=>{window.__vt=0;Short.init(s)}",spec)
         STEP="""([i,q,m])=>{const t=i/30;window.__vt=t*1000;Short.frame(t,1/30,m);return q?Short.cv.toDataURL('image/jpeg',q).split(',')[1]:0}"""
-        want={int(x*FPS) for x in (1.2,pick+.8,(rel1+hit)/2,hit+.02,fail+.9,r2+.12,cd2+1,fz-.1,end-.4)} if stills else None
+        want={int(x*FPS) for x in ((.05,1.2,pick+.8,rel1-.2,(rel1+fz)/2,fz-.05,fz+.35,end-.3) if corto else (1.2,pick+.8,(rel1+hit)/2,hit+.02,fail+.9,r2+.12,cd2+1,fz-.1,end-.4))} if stills else None
         out=f'{K}/gravle-short-{v["n"]:02d}-{v["key"]}{"-es" if ES else ""}.mp4'; sh=[]
         if not stills: ff=subprocess.Popen(['ffmpeg','-v','error','-y','-f','image2pipe','-c:v','mjpeg','-r','30','-i','-','-c:v','libx264','-preset','veryfast','-crf','17','-pix_fmt','yuv420p',K+'/tmp-v.mp4'],stdin=subprocess.PIPE)
         for i in range(N):

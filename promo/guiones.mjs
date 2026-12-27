@@ -4,7 +4,7 @@
 //   oa/ob  dónde van las letras A, B, C · pick: la que elige Gus (tiene que fallar, y con un error que comete mucha gente)
 //   lose   cómo acaba tras fallar: nohead, noarm, nojaw, noeye o fix (poses de promo/gus.js)
 //   l      las cinco frases (gancho, apuesta, fallo, segunda ronda, invitación)
-// Después de añadir uno: su ronda «b» (mismo tipo, semilla y nivel) va también en scripts/videos.mjs.
+// Ejecuta «node promo/guiones.mjs» antes de render.py. Después de añadir uno: su ronda «b» (mismo tipo, semilla y nivel) va también en scripts/videos.mjs.
 import { genDrop, genRace, genTower } from '../scripts/rounds.mjs';
 import { genMagnets, genSwing } from '../scripts/rounds3.mjs';
 import { publicRound } from '../public/scoring.js';
@@ -30,5 +30,13 @@ const V=[];
 { const a=genSwing(11803,3), b=genSwing(11840,3), X=[a.impactX,205,310], Y=[b.impactX,150,260];
  V.push({n:5,key:'swing',seed2:['swing',11840,3],title:'Cut the rope. Then?',title2:'Again. Harder.',stamp:'SPLAT',pick:1,a:shot(a,null),b:shot(b,null),oa:floor(X),ob:floor(Y),
  lose:'nojaw', l:['We cut the rope at the scissors. Where does the ball land?','Straight down, on B. Everybody knows that.','Nobody told me it was moving.','One more. Three seconds!','Where did it land? Play it on Gravle!'],info:[a.impactX,b.impactX,a.step,b.step]}); }
+// Formato corto (desde el 6): una sola ronda «b», que se congela antes de la respuesta y se juega en la web.
+//   Tres frases: gancho, apuesta de Gus (tiene que fallar) e invitación. corto:true · pose: la de la apuesta
+const corto=(n,key,seed2,title,b,ob,pick,pose,l,x={})=>V.push({n,key,seed2,title,corto:true,a:shot(b,null),b:shot(b,null),oa:ob,ob,pick,pose,l,info:[b.impactX??b.order??b.win??b.answer],...x});
+{ const b=genDrop(13043,3); corto(6,'drop',['drop',13043,3],'Where does it land?',b,floor([110,b.startX,b.impactX]),1,'bet',['A, B, or C? Where does it land?','B. Straight down. Easy.','Am I right? Find out on Gravle!']); }
+{ const b=genRace(13032,4,'curvas'); corto(7,'race',['race',13032,3],'Which marble wins?',b,mid(b,[.6,.38,.5,.55]),1,'simple',['Four marbles. Which one wins?','The steep one. Obviously.','Think I\'m wrong? Prove it on Gravle!']); }
+{ const b=genMagnets(14049,3); corto(8,'magnet',['magnet',14049,3],'Which magnet grabs it?',b,mag(b),2,'trust',['Three magnets. Which one grabs it?','The strongest one. Trust me.','Which one got it? Find out on Gravle!']); }
+{ const b=genTower(14063,3); const O=[{x:110,y:118,txt:'A  STANDS'},{x:290,y:118,txt:'B  FALLS'}]; corto(9,'tower',['tower',14063,3],'Does it fall?',b,O,1,'told',['Does this tower stand, or fall?','It falls. I know bad work when I see it.','Did it? Find out on Gravle!'],{cover:[90,80,220,70]}); }
+{ const b=genSwing(14000,3); corto(10,'swing',['swing',14000,3],'Cut the rope. Then?',b,floor([60,b.impactX,285]),2,'bet',['We cut the rope. Where does it land?','C. Right below the scissors.','Am I right? Find out on Gravle!']); }
 for(const v of V) console.log(v.n,JSON.stringify(v.info||[v.a.full.impactX,v.b.full.impactX]).slice(0,400),v.pick);
 writeFileSync(new URL('./.cache/guiones.json', import.meta.url), JSON.stringify(V));

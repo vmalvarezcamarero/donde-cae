@@ -609,7 +609,7 @@ $('clipDlg').addEventListener('close', () => { clipJob?.stop(); });
    videos.json guarda las rondas que salen en los Shorts: quien llega desde uno juega justo esa. */
 let videos = null;
 async function loadVideos() {
-  try { videos = await (await fetch('videos.json?v=20261227a')).json(); } catch (e) { return; }
+  try { videos = await (await fetch('videos.json?v=20261227b')).json(); } catch (e) { return; }
   if (!videos?.items?.length) return;
   document.querySelectorAll('[data-videos]').forEach(b => { b.hidden = false; b.addEventListener('click', openVideos); });
   const grid = $('vidGrid'); grid.innerHTML = '';
