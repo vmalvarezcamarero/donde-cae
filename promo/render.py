@@ -8,9 +8,9 @@ from playwright.sync_api import sync_playwright
 import sherpa_onnx
 CHROME=next((c for c in ('/usr/bin/google-chrome','/usr/bin/chromium','/usr/bin/chromium-browser') if os.path.exists(c)),None)
 D=K+'/kokoro-multi-lang-v1_0/'
-TTS=sherpa_onnx.OfflineTts(sherpa_onnx.OfflineTtsConfig(model=sherpa_onnx.OfflineTtsModelConfig(kokoro=sherpa_onnx.OfflineTtsKokoroModelConfig(model=D+'model.onnx',voices=D+'voices.bin',tokens=D+'tokens.txt',data_dir=D+'espeak-ng-data',lexicon=AQUI+'/lexico-gus.txt,'+D+'lexicon-gb-en.txt,'+D+'lexicon-us-en.txt',lang='en-gb'),num_threads=2)))
-# Voz de Gus: la 27 de Kokoro, con un punto de grano y de cabeza hueca. TONO en semitonos.
-SID,TONO,RITMO=27,0,1.12
+TTS=sherpa_onnx.OfflineTts(sherpa_onnx.OfflineTtsConfig(model=sherpa_onnx.OfflineTtsModelConfig(kokoro=sherpa_onnx.OfflineTtsKokoroModelConfig(model=D+'model.onnx',voices=D+'voices.bin',tokens=D+'tokens.txt',data_dir=D+'espeak-ng-data',lexicon=AQUI+'/lexico-gus.txt,'+D+'lexicon-us-en.txt,'+D+'lexicon-gb-en.txt',lang='en-us'),num_threads=2)))
+# Voz de Gus (elegida por Viti el 27 dic): la 19 de Kokoro bajada cuatro semitonos, con grano y cabeza hueca. Suena a robot viejo. TONO en semitonos.
+SID,TONO,RITMO=19,-4,1.12
 def say(t,f):
     t=re.sub(r'\b([A-D])\b(?=\s*[.,?!:])',lambda m:'letter'+m.group(1).lower(),t)   # A, B y C dichas como letras
     t=re.sub(r"\b[A-Z][a-z]*'[a-z]+",lambda m:m.group().lower(),t)   # el diccionario solo conoce las contracciones en minúscula

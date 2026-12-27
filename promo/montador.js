@@ -3,7 +3,7 @@ window.Short = (() => {
   const CW = 1080, CH = 1920, SX = 200, SY = 344, SW = 680, SH = 1020, K = SW / 400;
   const cv = document.createElement('canvas'); cv.width = CW; cv.height = CH; let g = cv.getContext('2d');
   const FD = '"Bricolage Grotesque"', FM = '"IBM Plex Mono"', FS = '"Saira Stencil One"';
-  const INK = '#14121a', YEL = '#ffd21f', CORAL = '#e2583a', BLUE = '#2c6fd6', GOLD = '#e3b341', GREEN = '#22a35a', RED = '#d6402b';
+  const INK = '#13233a', YEL = '#ffd21f', CORAL = '#e2583a', BLUE = '#2c6fd6', GOLD = '#e3b341', GREEN = '#22a35a', RED = '#d6402b';
   const cl = (k) => Math.max(0, Math.min(1, k)), out = (k) => 1 - Math.pow(1 - cl(k), 3), back = (k) => { k = cl(k); return 1 + 2.7 * Math.pow(k - 1, 3) + 1.7 * Math.pow(k - 1, 2); };
   let S, th = null, stage = 0, shake = 0, fr = 0, froze = false;
   const rr = (x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); };
@@ -48,7 +48,8 @@ window.Short = (() => {
     if (!froze) { const e = th.tick(dt); if (e === 'hit') shake = 1; } th.draw();
     for (const c of S.cues) if (!c.done && t >= c.t) { c.done = 1; Juice.sfx[c.s](...(c.a || [])); }
     g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.fillStyle = YEL; g.fillRect(0, 0, CW, CH);
-    g.save(); g.translate(CW / 2, 900); g.rotate(t * 0.07); g.fillStyle = 'rgba(214,160,0,.17)'; for (const a of [0, Math.PI]) { g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, 1180, a, a + Math.PI / 2); g.fill(); } g.restore();
+    // papel milimetrado, como la web, pero en amarillo
+    g.lineWidth = 1.5; for (let i = 0; i <= CH; i += 36) { g.strokeStyle = i % 180 ? 'rgba(19,35,58,.075)' : 'rgba(19,35,58,.17)'; g.beginPath(); g.moveTo(0, i); g.lineTo(CW, i); if (i <= CW) { g.moveTo(i, 0); g.lineTo(i, CH); } g.stroke(); }
     g.textAlign = 'center';
     const failed = t >= T.fail, days = String(S.days + (failed ? 1 : 0)).replace(/(\d)(?=(\d{3})+$)/g, '$1,'); g.font = '600 27px ' + FM; const l0 = 'DAYS SINCE GUS WAS RIGHT', w0 = g.measureText(l0).width; g.font = '400 40px ' + FS; const w1 = g.measureText(days).width, W0 = w0 + w1 + 66, pop = failed ? 1 + 0.25 * Math.max(0, 1 - (t - T.fail) / 0.4) : 1;
     g.save(); g.translate(CW / 2, 176); g.fillStyle = INK; rr(-W0 / 2, -30, W0, 60, 10); g.fill(); g.textAlign = 'left'; g.fillStyle = '#fff'; g.font = '600 27px ' + FM; g.fillText(l0, -W0 / 2 + 20, 10); g.translate(W0 / 2 - 20 - w1 / 2, 0); g.scale(pop, pop); g.textAlign = 'center'; g.fillStyle = YEL; g.font = '400 40px ' + FS; g.fillText(days, 0, 14); g.restore();
@@ -66,11 +67,11 @@ window.Short = (() => {
       g.fillStyle = '#fff'; g.beginPath(); g.arc(0, 0, 56, 0, 7); g.fill(); g.lineWidth = 6; g.strokeStyle = INK; g.stroke(); g.strokeStyle = CORAL; g.lineWidth = 12; g.beginPath(); g.arc(0, 0, 46, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - u)); g.stroke(); g.fillStyle = INK; g.font = '800 58px ' + FD; g.fillText(3 - i, 0, 21); g.restore();
     }
     // sello
-    const stamp = (txt, col, t0, y, size = 104) => { const k = back((t - t0) / 0.28); if (t < t0) return; g.save(); g.translate(SX + SW / 2, y); g.rotate(-0.08); g.scale(2 - Math.min(1, k) * 1, 2 - Math.min(1, k) * 1); g.globalAlpha = cl((t - t0) / 0.1); g.font = '400 ' + size + 'px ' + FS; const w = g.measureText(txt).width + 70, h = size * 1.4; g.fillStyle = INK; g.fillRect(-w / 2 + 10, -h / 2 + 10, w, h); g.fillStyle = col; g.fillRect(-w / 2, -h / 2, w, h); g.lineWidth = 6; g.strokeStyle = INK; g.strokeRect(-w / 2, -h / 2, w, h); g.fillStyle = col === YEL ? INK : '#fff'; g.fillText(txt, 0, size * 0.36); g.restore(); };
+    const stamp = (txt, col, t0, y, size = 104) => { const k = back((t - t0) / 0.28); if (t < t0) return; g.save(); g.translate(SX + SW / 2, y); g.rotate(-0.08); g.scale(2 - Math.min(1, k) * 1, 2 - Math.min(1, k) * 1); g.globalAlpha = cl((t - t0) / 0.1); g.font = '800 ' + size + 'px ' + FD; const w = g.measureText(txt).width + 70, h = size * 1.4; g.fillStyle = INK; g.fillRect(-w / 2 + 10, -h / 2 + 10, w, h); g.fillStyle = col; g.fillRect(-w / 2, -h / 2, w, h); g.lineWidth = 6; g.strokeStyle = INK; g.strokeRect(-w / 2, -h / 2, w, h); g.fillStyle = col === YEL ? INK : '#fff'; g.fillText(txt, 0, size * 0.36); g.restore(); };
     if (!stage && failed) stamp(S.stamp, RED, T.fail, SY + 150, 116);
     if (stage && t >= T.freeze) {
-      const k = out((t - T.freeze) / 0.2); g.fillStyle = 'rgba(20,18,26,' + 0.6 * k + ')'; g.fillRect(SX, SY, SW, SH);
-      stamp('YOUR TURN', YEL, T.freeze + 0.08, SY + SH * 0.34, 108);
+      const k = out((t - T.freeze) / 0.2); g.fillStyle = 'rgba(19,35,58,' + 0.6 * k + ')'; g.fillRect(SX, SY, SW, SH);
+      stamp('YOUR TURN', CORAL, T.freeze + 0.08, SY + SH * 0.34, 104);
       const q = back((t - T.freeze - 0.45) / 0.3); if (q > 0) { g.save(); g.translate(SX + SW / 2, SY + SH * 0.62); g.scale(q, q); g.fillStyle = '#fff'; rr(-285, -112, 570, 224, 18); g.fill(); g.lineWidth = 6; g.strokeStyle = INK; g.stroke(); g.fillStyle = INK; g.font = '800 88px ' + FD; g.fillText('gravle.app', 0, 0); g.font = '600 34px ' + FM; g.fillStyle = CORAL; g.fillText('play video #' + S.n + ' · free', 0, 62); g.restore(); }
     }
     // Gus y su bocadillo

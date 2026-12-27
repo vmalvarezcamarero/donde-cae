@@ -154,6 +154,7 @@
     win: mk({ head: [0, -14, 4], lid: 0, pup: [0, -4], ps: .85, jaw: 40, browL: [-18, -20], browR: [18, -22], armR: { h: [500, 292], r: 14, s: 'fist' }, armL: { h: [100, 292], r: -14, s: 'fist', z: 0 } }),
     told: mk({ head: [0, 0, 5], lid: .46, pup: [4, 2], jaw: 10, browL: [-12, -8], browR: [14, -14], armR: { h: [470, 500], r: -58, s: 'thumb', z: 1, f: -1 }, armL: { h: [130, 500], r: 58, s: 'thumb', z: 1, f: -1 } }),
     you: mk({ lean: 2, head: [6, 4, 7], lid: .2, pup: [3, 4], jaw: 20, browL: [4, -2], browR: [6, -10], armR: { h: [452, 520], r: -8, s: 'you', z: 2, k: 1.35 }, armL: HIP }),
+    mira: mk({ head: [0, 0, 3], lid: 0, pup: [3, -16], jaw: 20, browL: [-16, -16], browR: [16, -20], pick: -24 }),
     left: mk({ head: [-4, 0, -6], lid: .1, pup: [-10, 3], jaw: 20, browL: [-14, -12], browR: [10, -10], armL: { h: [74, 440], r: -78, s: 'point', z: 0, k: 1.12, b: 'down' }, armR: { h: [440, 566], r: -70, s: 'fist', z: 0 } }),
     down: mk({ head: [0, 0, 6], lid: .16, pup: [6, 12], jaw: 18, browL: [-12, -10], browR: [14, -14], armR: { h: [520, 486], r: 180, s: 'point', k: 1.12, z: 1, b: 'up' }, armL: HIP }),
     stand: mk({ legs: 1, armL: { h: [112, 552], r: 186, s: 'rest', z: 1 }, armR: { h: [506, 440], r: -14, s: 'fist', z: 1, p: 'mug', px: -60, py: -24, b: 'down' } }),
