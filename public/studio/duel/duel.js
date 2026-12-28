@@ -1202,9 +1202,9 @@
     ctx.beginPath(); ctx.rect(0, top, CW, bot - top); ctx.clip();
     ctx.drawImage(pageCache, 0, 0, CW, CH);
     roundRect(CW / 2 - 120, top + 6, 240, 38, 19); ctx.fillStyle = TH.ink; ctx.fill(); text('Toy Battle #' + expNo(), CW / 2, top + 25, 20, '#fffffe', 'center', 800);
-    const iA = ORDER.indexOf(A.id), iB = ORDER.indexOf(B.id);
-    ctx.save(); ctx.translate(-(1 - pa) * CW * 1.1, 0); toyBox(34, top + 60, 250, 300, A, t / 60, 'Series 1 · ' + (iA >= 0 ? iA + 1 + '/8' : 'custom'), false); ctx.restore();
-    ctx.save(); ctx.translate((1 - pb) * CW * 1.1, 0); toyBox(CW - 34 - 250, bot - 300 - 16, 250, 300, B, t / 60, 'Series 1 · ' + (iB >= 0 ? iB + 1 + '/8' : 'custom'), true); ctx.restore();
+    const base = ORDER.filter((id) => !CHARACTERS[id].custom), tag = (D) => D.custom || base.indexOf(D.id) < 0 ? 'Custom' : 'Series 1 · ' + (base.indexOf(D.id) + 1) + '/' + base.length;   // los creados por el usuario no son de la colección
+    ctx.save(); ctx.translate(-(1 - pa) * CW * 1.1, 0); toyBox(34, top + 60, 250, 300, A, t / 60, tag(A), false); ctx.restore();
+    ctx.save(); ctx.translate((1 - pb) * CW * 1.1, 0); toyBox(CW - 34 - 250, bot - 300 - 16, 250, 300, B, t / 60, tag(B), true); ctx.restore();
     if (serie) { roundRect(CW / 2 - 150, 396, 300, 28, 14); ctx.fillStyle = '#ffffff'; ctx.fill(); text('Series · ' + serie, CW / 2, 410, 15, '#e9ecf5', 'center', 700); }
     const pillBig = (str, size, k, fill) => { ctx.save(); ctx.translate(CW / 2, 410); ctx.rotate(-0.07); ctx.scale(k, k); ctx.font = fontOf(800, size); const tw = ctx.measureText(str).width;
       roundRect(-tw / 2 - 28, -size * 0.7 + 9, tw + 56, size * 1.4, size * 0.7); ctx.fillStyle = TH.ink; ctx.fill(); roundRect(-tw / 2 - 28, -size * 0.7, tw + 56, size * 1.4, size * 0.7); ctx.fillStyle = fill; ctx.fill();
