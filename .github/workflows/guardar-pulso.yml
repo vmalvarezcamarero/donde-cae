@@ -1,0 +1,41 @@
+name: Guardar pulso
+
+# Guarda cada noche los totales de jugadores en metricas/pulse.json.
+# GitHub retrasa a menudo los horarios: hay tres intentos y solo sube algo el primero que encuentra un día nuevo.
+on:
+  schedule:
+    - cron: '20 23 * * *'
+    - cron: '40 3 * * *'
+    - cron: '10 6 * * *'
+  workflow_dispatch:
+  pull_request:
+    paths: ['scripts/pulso.mjs', '.github/workflows/guardar-pulso.yml']
+
+permissions:
+  contents: write
+
+jobs:
+  guardar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Probar la lectura sin guardar nada
+        if: github.event_name == 'pull_request'
+        run: node scripts/pulso.mjs --ver
+      - name: Guardar los días nuevos
+        if: github.event_name != 'pull_request'
+        run: |
+          node scripts/pulso.mjs
+          git config user.name "pulso-de-gravle"
+          git config user.email "pulso@users.noreply.github.com"
+          git add metricas
+          if git diff --cached --quiet; then
+            echo "No hay días nuevos."
+          else
+            git commit -m "Pulso diario"
+            git pull --rebase
+            git push
+          fi
