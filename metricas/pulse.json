@@ -1,0 +1,135 @@
+{
+ "read_at": "2027-01-02T03:31:07.498Z",
+ "complete_until": "2027-01-01",
+ "timezone": "Europe/Madrid",
+ "totals": {
+  "players": 53,
+  "games_finished": 139,
+  "accounts": 15
+ },
+ "days": [
+  {
+   "date": "2026-12-27",
+   "players": 3,
+   "finished": 1,
+   "new_players": 2,
+   "with_account": 1,
+   "back_from_yesterday": 0,
+   "avg_score": 307,
+   "counts": {
+    "challenge_share": {
+     "direct": 1
+    },
+    "finish": {
+     "direct": 4
+    },
+    "start": {
+     "direct": 5
+    },
+    "video": {
+     "6": 1,
+     "8": 1,
+     "10": 1
+    },
+    "visit": {
+     "direct": 8,
+     "instagram": 4,
+     "other": 1,
+     "video": 1,
+     "youtube": 1
+    }
+   }
+  },
+  {
+   "date": "2026-12-28",
+   "players": 1,
+   "finished": 1,
+   "new_players": 0,
+   "with_account": 1,
+   "back_from_yesterday": 1,
+   "avg_score": 299,
+   "counts": {
+    "finish": {
+     "direct": 2
+    },
+    "start": {
+     "direct": 2
+    },
+    "visit": {
+     "direct": 4
+    }
+   }
+  },
+  {
+   "date": "2026-12-29",
+   "players": 0,
+   "finished": 0,
+   "new_players": 0,
+   "with_account": 0,
+   "back_from_yesterday": 0,
+   "avg_score": null,
+   "counts": {
+    "visit": {
+     "direct": 2
+    }
+   }
+  },
+  {
+   "date": "2026-12-30",
+   "players": 0,
+   "finished": 0,
+   "new_players": 0,
+   "with_account": 0,
+   "back_from_yesterday": 0,
+   "avg_score": null,
+   "counts": {
+    "visit": {
+     "direct": 2
+    }
+   }
+  },
+  {
+   "date": "2026-12-31",
+   "players": 1,
+   "finished": 1,
+   "new_players": 1,
+   "with_account": 0,
+   "back_from_yesterday": 0,
+   "avg_score": 317,
+   "counts": {
+    "finish": {
+     "youtube": 2
+    },
+    "start": {
+     "youtube": 2
+    },
+    "visit": {
+     "direct": 3,
+     "youtube": 1
+    }
+   }
+  },
+  {
+   "date": "2027-01-01",
+   "players": 2,
+   "finished": 1,
+   "new_players": 1,
+   "with_account": 0,
+   "back_from_yesterday": 0,
+   "avg_score": 366,
+   "counts": {
+    "finish": {
+     "reddit": 1
+    },
+    "start": {
+     "direct": 1,
+     "reddit": 1
+    },
+    "visit": {
+     "direct": 5,
+     "reddit": 2
+    }
+   }
+  }
+ ]
+}
