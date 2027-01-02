@@ -593,7 +593,7 @@
     if (r.type === 'pulley') { const txt = r.answer === 0 ? 'balanced' : (r.answer < 0 ? 'left' : 'right') + ' goes down';
       return { pts: 0, l1: mark === r.answer ? 'Correct: ' + txt : 'Not quite: ' + txt, l2: 'Left ' + r.left.m + ' kg ÷ ' + r.left.a + ' = ' + (r.left.m / r.left.a).toFixed(1) + ' · right ' + r.right.m + ' kg ÷ ' + r.right.a + ' = ' + (r.right.m / r.right.a).toFixed(1), d: txt[0].toUpperCase() + txt.slice(1) }; }
     if (r.type === 'swing') { const err = Math.abs(mark - r.impactX) / 4;
-      return { pts: 0, l1: err <= 2 ? 'Spot on!' : err <= 7 ? 'Very close' : err <= 18 ? 'Close' : 'Way off', l2: 'Landed at ' + (r.impactX / 4).toFixed(0) + ' · your mark ' + (mark / 4).toFixed(0), d: 'Landed at ' + (r.impactX / 4).toFixed(0) + ', you said ' + (mark / 4).toFixed(0) }; }
+      return { pts: 0, l1: err <= 2 ? 'Spot on!' : err <= 7 ? 'Very close' : err <= 18 ? 'Close' : 'Way off', l2: 'Landed at ' + (r.impactX / 4).toFixed(0) + ' · your mark ' + (mark / 4).toFixed(0) + ' · off by ' + err.toFixed(0), d: 'Landed at ' + (r.impactX / 4).toFixed(0) + ', you said ' + (mark / 4).toFixed(0) }; }
     if (r.type === 'spring' && r.target) {
       const land = (r.sim || (r.sim = springPath(r, mark))).land, off = Math.abs(land - r.tx) / 2, side = land < r.tx ? 'short' : 'past';
       return { pts: 0, l1: off <= 4 ? 'Bullseye!' : off <= 10 ? 'Very close' : off <= 25 ? 'Close' : land < r.tx ? 'Too soft: fell short' : 'Too hard: flew past',
@@ -966,7 +966,14 @@
   }
   // Estelas (se compran en la tienda): la de siempre, lápiz, morse, cometa, destellos, fuego y arcoíris.
   let trailLook = { style: 'line' };
-  function trail(frames, fi, col) { trailOn(ctx, frames, fi, col, trailLook); }
+  // La estela se apaga sola; debajo queda el recorrido entero, para ver dónde se torció la predicción.
+  function trail(frames, fi, col) { pathLine(frames, fi); trailOn(ctx, frames, fi, col, trailLook); }
+  function pathLine(frames, fi) {
+    if (fi < 1) return;
+    ctx.save(); ctx.strokeStyle = C.coral; ctx.globalAlpha = 0.6; ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.setLineDash([1, 6]);
+    ctx.beginPath(); for (let k = 0; k <= fi; k++) k ? ctx.lineTo(frames[k][0], frames[k][1]) : ctx.moveTo(frames[k][0], frames[k][1]);
+    ctx.stroke(); ctx.restore();
+  }
   function trailOn(g, frames, fi, col, look) {
     if (fi < 1) return;
     const st = (look && look.style) || 'line', t0 = performance.now() / 1000;
@@ -2157,6 +2164,13 @@
       const x = r.impactX, y = r.impactY;
       ctx.strokeStyle = C.coral; ctx.lineWidth = 2; for (const rr of [16, 26]) { ctx.globalAlpha = rr === 16 ? 0.6 : 0.3; ctx.beginPath(); ctx.ellipse(x, y, rr, rr * 0.3, 0, Math.PI, 0); ctx.stroke(); }
       ctx.globalAlpha = 1; label(x, fy + 40, 'landed ' + (x / 4).toFixed(0), C.coral);
+    }
+    // retos antiguos en los que la bola empieza fuera de la lámina: se señala por dónde está
+    if (f[2] === 1 && (f[0] < 4 || f[0] > W - 4)) {
+      const d = f[0] < 4 ? -1 : 1, ex = d < 0 ? 0 : W;
+      ctx.save(); ctx.globalAlpha = 0.55; drawSkin(ctx, ex - d * 30, f[1], 10, skin, 0); ctx.restore();
+      arrow(ex - d * 16, f[1], ex - d * 3, f[1], C.coral, 2);
+      if (phase === 'aim') label(ex - d * 46, f[1] - 24, 'ball starts out here', C.coral);
     }
     if (fi < 0) drawSkin(ctx, f[0], f[1], 10, skin, 0);
     else rubberBall(r, 's', r.frames.length, (k) => r.frames[k], fi, 10, fi * 0.2, null);

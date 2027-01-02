@@ -248,6 +248,7 @@ export function genSwing(seed, level) {
     const r = { px, py, L, th0: Math.round(th0 * 1000) / 1000, thc: Math.round(thc * 1000) / 1000, step };
     const res = simulateSwing(r);
     if (!res || res.impactX < 40 || res.impactX > 362) continue;
+    if (res.frames.some(([x]) => x < 14 || x > 386)) continue;             // la bola se ve entera desde el principio
     if (py + L + SWING.R > SWING.floor - 30) continue;
     if (step && Math.abs(res.impactX - step.x0) < 12) continue;          // nada de caer justo en el borde
     // robustez: el borde del escalón no debe decidir por poco
